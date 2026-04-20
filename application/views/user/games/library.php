@@ -1,0 +1,166 @@
+<?php
+$image_url = function ($path) {
+    $path = trim((string) $path);
+    if ($path === '') {
+        $path = 'backend/images/default.jpg';
+    }
+    return preg_match('/^https?:\/\//i', $path) ? $path : base_url($path);
+};
+$level_class = !empty($level_summary['level_tier']) && $level_summary['level_tier'] === 'advanced' ? 'label-success' : ((!empty($level_summary['level_tier']) && $level_summary['level_tier'] === 'intermediate') ? 'label-info' : 'label-default');
+$difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'medium' => $this->lang->line('medium') ?: 'Medium', 'hard' => $this->lang->line('hard') ?: 'Hard');
+?>
+<div class="content-wrapper">
+    <section class="content">
+        <div class="row">
+            <div class="col-md-12">
+                <div class="box box-primary">
+                    <div class="box-body">
+                        <div class="row">
+                            <div class="col-md-3 col-sm-6">
+                                <strong><?php echo $this->lang->line('my_level'); ?></strong>
+                                <div><span class="label <?php echo $level_class; ?>"><?php echo html_escape($level_summary['level_label']); ?></span></div>
+                            </div>
+                            <div class="col-md-3 col-sm-6">
+                                <strong><?php echo $this->lang->line('total_points'); ?></strong>
+                                <div><?php echo html_escape($level_summary['total_points']); ?></div>
+                            </div>
+                            <div class="col-md-3 col-sm-6">
+                                <strong><?php echo $this->lang->line('class_rank'); ?></strong>
+                                <div><?php echo !empty($level_summary['class_rank']) ? html_escape($level_summary['class_rank'] . ' / ' . $level_summary['class_size']) : 'N/A'; ?></div>
+                            </div>
+                            <div class="col-md-3 col-sm-6">
+                                <strong><?php echo $this->lang->line('progress'); ?></strong>
+                                <div class="progress progress-xs">
+                                    <div class="progress-bar progress-bar-primary" style="width:<?php echo (int) $level_summary['progress_percent']; ?>%"></div>
+                                </div>
+                                <span class="small text-muted"><?php echo empty($level_summary['next_level']) ? 'Level 10 reached' : html_escape($level_summary['progress_percent'] . '% to Level ' . $level_summary['next_level']); ?></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="box box-info">
+                    <div class="box-header ptbnull">
+                        <h3 class="box-title titlefix"><i class="fa fa-gamepad"></i> <?php echo $this->lang->line('game_library'); ?></h3>
+                    </div>
+                    <div class="box-body">
+                        <form method="get" action="<?php echo site_url('user/games'); ?>" class="game-library-filter">
+                            <div class="row">
+                                <div class="form-group col-md-4">
+                                    <label><?php echo $this->lang->line('game_type'); ?></label>
+                                    <select name="game_type_id" class="form-control">
+                                        <option value=""><?php echo $this->lang->line('all') ?: 'All'; ?></option>
+                                        <?php foreach ($game_types as $type) { ?>
+                                            <option value="<?php echo (int) $type['id']; ?>" <?php echo (string) $filters['game_type_id'] === (string) $type['id'] ? 'selected' : ''; ?>><?php echo html_escape($type['name']); ?></option>
+                                        <?php } ?>
+                                    </select>
+                                </div>
+                                <div class="form-group col-md-3">
+                                    <label><?php echo $this->lang->line('difficulty'); ?></label>
+                                    <select name="difficulty" class="form-control">
+                                        <option value=""><?php echo $this->lang->line('all') ?: 'All'; ?></option>
+                                        <?php foreach ($difficulty_labels as $value => $label) { ?>
+                                            <option value="<?php echo $value; ?>" <?php echo (string) $filters['difficulty'] === $value ? 'selected' : ''; ?>><?php echo $label; ?></option>
+                                        <?php } ?>
+                                    </select>
+                                </div>
+                                <div class="form-group col-md-3">
+                                    <label><?php echo $this->lang->line('sort_by'); ?></label>
+                                    <select name="sort" class="form-control">
+                                        <option value="newest" <?php echo $filters['sort'] !== 'most_played' ? 'selected' : ''; ?>><?php echo $this->lang->line('newest'); ?></option>
+                                        <option value="most_played" <?php echo $filters['sort'] === 'most_played' ? 'selected' : ''; ?>><?php echo $this->lang->line('most_played'); ?></option>
+                                    </select>
+                                </div>
+                                <div class="form-group col-md-2 library-filter-action">
+                                    <button type="submit" class="btn btn-primary btn-block"><i class="fa fa-search"></i> <?php echo $this->lang->line('filter'); ?></button>
+                                </div>
+                            </div>
+                        </form>
+
+                        <?php if (empty($games)) { ?>
+                            <div class="alert alert-info"><?php echo $this->lang->line('no_record_found') ?: 'No records found.'; ?></div>
+                        <?php } else { ?>
+                            <div class="row game-library-grid">
+                                <?php foreach ($games as $game) { ?>
+                                    <?php
+                                    $status = !empty($game['library_status']) ? $game['library_status'] : 'active';
+                                    $status_class = $status === 'active' ? 'label-success' : ($status === 'upcoming' ? 'label-info' : 'label-default');
+                                    $difficulty = !empty($game['difficulty']) ? $game['difficulty'] : 'easy';
+                                    $difficulty_class = $difficulty === 'hard' ? 'label-danger' : ($difficulty === 'medium' ? 'label-warning' : 'label-success');
+                                    ?>
+                                    <div class="col-lg-3 col-md-4 col-sm-6 game-library-col">
+                                        <div class="game-card" data-href="<?php echo site_url('user/games/view/' . (int) $game['id']); ?>">
+                                            <div class="game-card-image" style="background-image:url('<?php echo html_escape($image_url($game['image'])); ?>')">
+                                                <span class="label <?php echo $status_class; ?>"><?php echo html_escape(ucfirst($status)); ?></span>
+                                            </div>
+                                            <div class="game-card-body">
+                                                <div class="game-card-badges">
+                                                    <?php if (!empty($game['is_most_played'])) { ?><span class="label label-danger"><?php echo $this->lang->line('most_played'); ?></span><?php } ?>
+                                                    <?php if (!empty($game['is_new'])) { ?><span class="label label-primary"><?php echo $this->lang->line('new') ?: 'New'; ?></span><?php } ?>
+                                                    <span class="label <?php echo $difficulty_class; ?>"><?php echo html_escape(ucfirst($difficulty)); ?></span>
+                                                </div>
+                                                <h4><?php echo html_escape($game['title']); ?></h4>
+                                                <p class="text-muted"><?php echo html_escape($game['game_type_name']); ?></p>
+                                                <div class="game-card-meta">
+                                                    <span><i class="fa fa-user"></i> <?php echo html_escape(!empty($game['teacher_name']) ? $game['teacher_name'] : $this->lang->line('teacher')); ?></span>
+                                                    <span><i class="fa fa-users"></i> <?php echo (int) $game['participants_count']; ?> <?php echo $this->lang->line('participants'); ?></span>
+                                                    <span><i class="fa fa-question-circle"></i> <?php echo (int) $game['questions_count']; ?> <?php echo $this->lang->line('questions'); ?></span>
+                                                </div>
+                                                <?php if (!empty($game['top_students'])) { ?>
+                                                    <div class="top-preview">
+                                                        <strong><?php echo $this->lang->line('leaderboard'); ?></strong>
+                                                        <?php foreach ($game['top_students'] as $top) { ?>
+                                                            <div><span class="badge"><?php echo (int) $top['rank_position']; ?></span> <?php echo html_escape($top['student_name']); ?> <span class="pull-right"><?php echo html_escape($top['points']); ?> pts</span></div>
+                                                        <?php } ?>
+                                                    </div>
+                                                <?php } ?>
+                                            </div>
+                                            <div class="game-card-footer">
+                                                <a href="<?php echo site_url('user/games/view/' . (int) $game['id']); ?>" class="btn btn-primary btn-block"><?php echo $this->lang->line('view_game'); ?></a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php } ?>
+                            </div>
+                        <?php } ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+<style>
+.game-library-filter { margin-bottom: 10px; }
+.library-filter-action { padding-top: 25px; }
+.game-library-grid { display: flex; flex-wrap: wrap; margin-left: -10px; margin-right: -10px; }
+.game-library-col { display: flex; padding-left: 10px; padding-right: 10px; }
+.game-card { border: 1px solid #d2d6de; border-radius: 4px; background: #fff; margin-bottom: 20px; overflow: hidden; cursor: pointer; height: 420px; width: 100%; display: flex; flex-direction: column; transition: box-shadow .15s ease, transform .15s ease; }
+.game-card:hover { box-shadow: 0 3px 12px rgba(0,0,0,.10); transform: translateY(-1px); }
+.game-card-image { height: 140px; aspect-ratio: 16 / 9; background-size: cover; background-position: center; padding: 10px; flex: 0 0 140px; }
+.game-card-body { padding: 12px; flex: 1; overflow: hidden; }
+.game-card-body h4 { margin-top: 8px; min-height: 40px; max-height: 40px; line-height: 1.35; overflow: hidden; }
+.game-card-body p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.game-card-badges .label { display: inline-block; margin: 0 4px 5px 0; }
+.game-card-meta { min-height: 72px; }
+.game-card-meta span { display: block; color: #555; margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-preview { border-top: 1px solid #eee; margin-top: 8px; padding-top: 8px; font-size: 12px; max-height: 75px; overflow: hidden; }
+.top-preview div { margin-top: 5px; }
+.game-card-footer { padding: 0 12px 12px; flex: 0 0 auto; }
+[dir="rtl"] .game-card-meta span, [dir="rtl"] .top-preview { text-align: right; }
+@media (max-width: 767px) {
+    .library-filter-action { padding-top: 0; }
+    .game-card { height: auto; min-height: 390px; }
+    .game-library-col { display: block; }
+}
+</style>
+<script>
+(function ($) {
+    'use strict';
+    $(document).on('click', '.game-card', function (event) {
+        if ($(event.target).closest('a, button, input, select').length) {
+            return;
+        }
+        window.location.href = $(this).data('href');
+    });
+})(jQuery);
+</script>

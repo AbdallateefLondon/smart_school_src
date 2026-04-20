@@ -44,3 +44,27 @@ $route['annual_calendar'] = 'welcome/annual_calendar';
 $route['download-receipt/(:any)'] = 'site/download_fee_receipt_token/$1';
 $route['download-marksheet/(:any)'] = 'site/download_cbseexam_marksheet_token/$1';
 $route['download-exam-marksheet/(:any)'] = 'site/download_marksheet_token/$1';
+
+// Games Module Routes
+$route['admin/games'] = 'admin/games/index';
+$route['admin/games/create'] = 'admin/games/create';
+$route['admin/games/edit/(:num)'] = 'admin/games/edit/$1';
+$route['admin/games/view/(:num)'] = 'admin/games/view/$1';
+$route['admin/games/delete/(:num)'] = 'admin/games/delete/$1';
+$route['admin/games/questions/(:num)'] = 'admin/games/questions/$1';
+$route['admin/games/questions/(:num)/(:num)'] = 'admin/games/questions/$1/$2';
+$route['admin/games/delete_question/(:num)'] = 'admin/games/delete_question/$1';
+$route['admin/games/move_question/(:num)/(up|down)'] = 'admin/games/move_question/$1/$2';
+$route['admin/games/assign_class_sections/(:num)'] = 'admin/games/assign_class_sections/$1';
+$route['admin/gamereports'] = 'admin/gamereports/index';
+$route['admin/gamereports/games'] = 'admin/gamereports/games';
+$route['admin/gamereports/data'] = 'admin/gamereports/data';
+$route['user/games'] = 'user/games/index';
+$route['user/games/view/(:num)'] = 'user/games/view/$1';
+$route['user/games/challenges'] = 'user/games/challenges';
+$route['user/games/challenges/(:num)'] = 'user/games/challenges/$1';
+$route['user/games/play/(:num)'] = 'user/games/play/$1';
+$route['user/games/submit/(:num)'] = 'user/games/submit/$1';
+$route['user/games/scores'] = 'user/games/scores';
+$route['user/games/achievements'] = 'user/games/achievements';
+$route['user/games/leaderboard/(:num)'] = 'user/games/leaderboard/$1';

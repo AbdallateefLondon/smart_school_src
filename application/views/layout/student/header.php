@@ -556,6 +556,26 @@ if ($role == 'student' || $role == 'parent') {
                             <li class="<?php echo set_Topmenu('Homework'); ?>"><a href="<?php echo base_url(); ?>user/homework"><i class="fa fa-flask ftlayer"></i> <span><?php echo $this->lang->line('homework'); ?></span></a></li>
                         <?php }?>
 
+                        <?php if ($this->module_lib->hasModule('games') && $this->module_lib->hasActive('games') && $this->studentmodule_lib->hasActive('games')) {?>
+                            <li class="treeview <?php echo set_Topmenu('Games'); ?>">
+                                <a href="#">
+                                    <i class="fa fa-gamepad ftlayer"></i> <span><?php echo ($this->lang->line('games') ? $this->lang->line('games') : 'Games'); ?></span> <i class="icon-chevron-left pull-right"></i>
+                                </a>
+                                <ul class="treeview-menu">
+                                    <li class="<?php echo set_Submenu('user/games'); ?>"><a href="<?php echo base_url(); ?>user/games"><i class="icon-circle-small"></i><?php echo $this->lang->line('game_library'); ?></a></li>
+                                    <?php if ($this->studentmodule_lib->hasActive('game_challenges')) {?>
+                                        <li class="<?php echo set_Submenu('user/games/challenges'); ?>"><a href="<?php echo base_url(); ?>user/games/challenges"><i class="icon-circle-small"></i><?php echo ($this->lang->line('challenges') ? $this->lang->line('challenges') : 'Challenges'); ?></a></li>
+                                    <?php }?>
+                                    <?php if ($this->studentmodule_lib->hasActive('game_scores')) {?>
+                                        <li class="<?php echo set_Submenu('user/games/scores'); ?>"><a href="<?php echo base_url(); ?>user/games/scores"><i class="icon-circle-small"></i><?php echo ($this->lang->line('scores') ? $this->lang->line('scores') : 'Scores'); ?></a></li>
+                                    <?php }?>
+                                    <?php if ($this->studentmodule_lib->hasActive('game_achievements')) {?>
+                                        <li class="<?php echo set_Submenu('user/games/achievements'); ?>"><a href="<?php echo base_url(); ?>user/games/achievements"><i class="icon-circle-small"></i><?php echo ($this->lang->line('achievements') ? $this->lang->line('achievements') : 'Achievements'); ?></a></li>
+                                    <?php }?>
+                                </ul>
+                            </li>
+                        <?php }?>
+
                         <?php if ($this->module_lib->hasActive('online_examination') && $this->studentmodule_lib->hasActive('online_examination')) {?>
                             <li class="treeview <?php echo set_Topmenu('Onlineexam'); ?>"><a href="<?php echo site_url('user/onlineexam'); ?>"><i class="fa fa-rss ftlayer"></i> <span><?php echo $this->lang->line('online_exam'); ?></span></a></li>
                         <?php }?>
