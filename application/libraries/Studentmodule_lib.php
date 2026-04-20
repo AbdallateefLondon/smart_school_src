@@ -47,11 +47,16 @@ class StudentModule_lib
     public function hasActive($module = null)
     {
 
-        if ($this->modules[$module]) {
+        if (isset($this->modules[$module]) && $this->modules[$module]) {
             return true;
         }
 
         return false;
+    }
+
+    public function hasModule($module = null)
+    {
+        return isset($this->modules[$module]);
     }
 
 }
