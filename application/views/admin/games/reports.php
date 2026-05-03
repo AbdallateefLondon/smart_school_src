@@ -13,7 +13,8 @@ foreach ($class_sections as $class_section) {
     );
 }
 ?>
-<div class="content-wrapper">
+<div class="content-wrapper games-theme">
+<?php $this->load->view('games/theme_css'); ?>
     <section class="content-header">
         <h1><i class="fa fa-bar-chart"></i> <?php echo html_escape($title); ?></h1>
     </section>
@@ -134,8 +135,8 @@ foreach ($class_sections as $class_section) {
 </div>
 <style>
 .report-table td, .report-table th { vertical-align: middle !important; }
-.status-completed { color: #008d4c; font-weight: 600; }
-.status-pending { color: #f39c12; font-weight: 600; }
+.status-completed { color: var(--games-success); font-weight: 600; }
+.status-pending { color: var(--games-warning); font-weight: 600; }
 </style>
 <script>
 (function ($) {

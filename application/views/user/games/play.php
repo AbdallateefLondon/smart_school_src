@@ -15,8 +15,26 @@ $decode_interaction = function ($question) {
     $decoded = !empty($question['interaction_json']) ? json_decode($question['interaction_json'], true) : array();
     return is_array($decoded) ? $decoded : array();
 };
+$order_items_from_legacy = function ($question_type, $correct_answer) {
+    $correct_answer = trim((string) $correct_answer);
+    if ($correct_answer === '') {
+        return array();
+    }
+
+    if (preg_match('/\r\n|\r|\n/', $correct_answer)) {
+        return array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $correct_answer))));
+    }
+
+    if ($question_type === 'word_arrangement') {
+        $letters = preg_split('//u', $correct_answer, -1, PREG_SPLIT_NO_EMPTY);
+        return is_array($letters) ? array_values(array_filter(array_map('trim', $letters), 'strlen')) : array();
+    }
+
+    return array($correct_answer);
+};
 ?>
-<div class="content-wrapper">
+<div class="content-wrapper games-theme">
+<?php $this->load->view('games/theme_css'); ?>
     <section class="content">
         <?php echo $this->session->flashdata('msg'); ?>
         <div class="row">
@@ -84,7 +102,11 @@ $decode_interaction = function ($question) {
                                                 </div>
                                             <?php } elseif (in_array($type, array('drag_drop', 'word_arrangement', 'sentence_ordering', 'sequencing'), true)) { ?>
                                                 <?php
-                                                $items = !empty($interaction['items']) && is_array($interaction['items']) ? $interaction['items'] : (!empty($interaction['correct_order']) ? $interaction['correct_order'] : preg_split('/\s+/', (string) $question['correct_answer']));
+                                                $items = !empty($interaction['items']) && is_array($interaction['items'])
+                                                    ? $interaction['items']
+                                                    : (!empty($interaction['correct_order']) && is_array($interaction['correct_order'])
+                                                        ? $interaction['correct_order']
+                                                        : $order_items_from_legacy($type, isset($question['correct_answer']) ? $question['correct_answer'] : ''));
                                                 $pool_items = array_values(array_filter($items));
                                                 shuffle($pool_items);
                                                 ?>
@@ -225,29 +247,29 @@ $decode_interaction = function ($question) {
 </div>
 <style>
 .game-play-topbar { margin-bottom: 12px; min-height: 26px; }
-.timer-box { font-weight: 600; color: #dd4b39; }
+.timer-box { font-weight: 600; color: var(--games-warning); }
 .question-step { display: none; }
-.question-card { border: 1px solid #ddd; border-radius: 4px; padding: 16px; background: #fff; min-height: 280px; }
+.question-card { border: 1px solid var(--games-border-color); border-radius: 4px; padding: 16px; background: var(--games-card-bg); color: var(--games-body-color); min-height: 280px; }
 .interaction-heading { margin-bottom: 8px; }
-.question-media { display: block; max-width: 100%; max-height: 240px; border-radius: 4px; border: 1px solid #ddd; margin: 10px 0; }
-.answer-option { display: block; border: 1px solid #d2d6de; border-radius: 4px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; font-weight: 400; }
+.question-media { display: block; max-width: 100%; max-height: 240px; border-radius: 4px; border: 1px solid var(--games-border-color); margin: 10px 0; }
+.answer-option { display: block; border: 1px solid var(--games-border-color); border-radius: 4px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; font-weight: 400; background: var(--games-card-bg); color: var(--games-body-color); }
 .answer-option input { margin-right: 8px; }
-.image-choice-option img { width: 72px; height: 72px; object-fit: cover; margin-right: 8px; border-radius: 4px; border: 1px solid #ddd; }
-.drag-pool, .drop-zone { border: 1px dashed #b8c7ce; border-radius: 4px; padding: 10px; min-height: 54px; margin-bottom: 12px; background: #f9fafc; }
-.drag-token { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #3c8dbc; background: #fff; border-radius: 4px; padding: 8px 10px; margin: 4px; cursor: move; min-height: 36px; }
-.drag-token.selected { background: #3c8dbc; color: #fff; }
+.image-choice-option img { width: 72px; height: 72px; object-fit: cover; margin-right: 8px; border-radius: 4px; border: 1px solid var(--games-border-color); }
+.drag-pool, .drop-zone { border: 1px dashed var(--games-border-color); border-radius: 4px; padding: 10px; min-height: 54px; margin-bottom: 12px; background: var(--games-soft-bg); }
+.drag-token { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--games-primary); background: var(--games-card-bg); color: var(--games-body-color); border-radius: 4px; padding: 8px 10px; margin: 4px; cursor: move; min-height: 36px; }
+.drag-token.selected { background: var(--games-primary); color: var(--games-primary-contrast); }
 .drag-token img { max-width: 90px; max-height: 70px; object-fit: cover; border-radius: 4px; margin-right: 6px; }
 .image-token img { margin-right: 0; }
-.drop-zone.drag-over { background: #eef7fc; border-color: #3c8dbc; }
-.drop-placeholder { color: #888; }
+.drop-zone.drag-over { background: var(--games-soft-bg); border-color: var(--games-primary); }
+.drop-placeholder { color: var(--games-muted-color); }
 .match-row { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; align-items: center; margin-bottom: 8px; }
-.match-left { border: 1px solid #ddd; border-radius: 4px; padding: 9px; background: #fff; }
+.match-left { border: 1px solid var(--games-border-color); border-radius: 4px; padding: 9px; background: var(--games-card-bg); color: var(--games-body-color); }
 .flashcard { height: 220px; perspective: 900px; margin-bottom: 12px; cursor: pointer; }
 .flashcard-inner { position: relative; width: 100%; height: 100%; transition: transform .4s; transform-style: preserve-3d; }
 .flashcard.flipped .flashcard-inner { transform: rotateY(180deg); }
-.flashcard-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border: 1px solid #ddd; border-radius: 4px; padding: 20px; background: #fff; overflow: auto; }
-.flashcard-back { transform: rotateY(180deg); background: #f9fafc; }
-.flashcard-complete.completed { background-color: #00a65a; border-color: #008d4c; }
+.flashcard-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border: 1px solid var(--games-border-color); border-radius: 4px; padding: 20px; background: var(--games-card-bg); color: var(--games-body-color); overflow: auto; }
+.flashcard-back { transform: rotateY(180deg); background: var(--games-soft-bg); }
+.flashcard-complete.completed { background-color: var(--games-success); border-color: var(--games-success); }
 .game-nav { margin-top: 12px; }
 @media (max-width: 767px) {
     .match-row { grid-template-columns: 1fr; }
@@ -376,7 +398,7 @@ $decode_interaction = function ($question) {
             return normalize(answer) === normalize(question.correct_answer);
         }
         if (type === 'drag_drop' || type === 'word_arrangement' || type === 'sentence_ordering' || type === 'sequencing') {
-            return JSON.stringify(normalizeList(answer)) === JSON.stringify(normalizeList(config.correct_order || String(question.correct_answer || '').split(/\s+/)));
+            return JSON.stringify(normalizeList(answer)) === JSON.stringify(normalizeList(config.correct_order || splitLegacyOrder(question.correct_answer, type)));
         }
         if (type === 'matching') {
             return JSON.stringify(normalizePairs(answer)) === JSON.stringify(normalizePairs(config.pairs || []));
@@ -393,6 +415,23 @@ $decode_interaction = function ($question) {
             out.push(normalize(item));
         });
         return out;
+    }
+
+    function splitLegacyOrder(correctAnswer, type) {
+        var value = $.trim(String(correctAnswer || ''));
+        if (!value) {
+            return [];
+        }
+
+        if (/\r\n|\r|\n/.test(value)) {
+            return normalizeList(value.split(/\r\n|\r|\n/));
+        }
+
+        if (type === 'word_arrangement') {
+            return normalizeList(Array.from(value));
+        }
+
+        return normalizeList([value]);
     }
 
     function normalizePairs(pairs) {

@@ -12,7 +12,8 @@ $difficulty = !empty($game['difficulty']) ? $game['difficulty'] : 'easy';
 $difficulty_class = $difficulty === 'hard' ? 'label-danger' : ($difficulty === 'medium' ? 'label-warning' : 'label-success');
 $primary_challenge = !empty($game['challenges']) ? $game['challenges'][0] : array();
 ?>
-<div class="content-wrapper">
+<div class="content-wrapper games-theme">
+<?php $this->load->view('games/theme_css'); ?>
     <section class="content">
         <div class="row">
             <div class="col-md-8">
@@ -133,14 +134,14 @@ $primary_challenge = !empty($game['challenges']) ? $game['challenges'][0] : arra
     </section>
 </div>
 <style>
-.game-hero-image { width: 100%; height: 260px; object-fit: cover; border-radius: 4px; border: 1px solid #ddd; margin-bottom: 12px; }
+.game-hero-image { width: 100%; height: 260px; object-fit: cover; border-radius: 4px; border: 1px solid var(--games-border-color); margin-bottom: 12px; }
 .game-detail-badges .label { display: inline-block; margin: 0 5px 10px 0; }
 .game-detail-stats { margin: 15px 0; }
-.game-detail-stats .col-sm-3 { border-right: 1px solid #eee; min-height: 62px; }
+.game-detail-stats .col-sm-3 { border-right: 1px solid var(--games-border-color); min-height: 62px; }
 .game-detail-stats .col-sm-3:last-child { border-right: 0; }
 .game-detail-stats strong { display: block; font-size: 18px; }
-.game-detail-stats span { display: block; color: #777; }
-.question-preview { border-bottom: 1px solid #eee; padding: 8px 0; }
+.game-detail-stats span { display: block; color: var(--games-muted-color); }
+.question-preview { border-bottom: 1px solid var(--games-border-color); padding: 8px 0; }
 @media (max-width: 767px) {
     .game-detail-stats .col-sm-3 { border-right: 0; margin-bottom: 10px; }
     .game-hero-image { height: 180px; }

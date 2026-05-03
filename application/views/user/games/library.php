@@ -9,7 +9,8 @@ $image_url = function ($path) {
 $level_class = !empty($level_summary['level_tier']) && $level_summary['level_tier'] === 'advanced' ? 'label-success' : ((!empty($level_summary['level_tier']) && $level_summary['level_tier'] === 'intermediate') ? 'label-info' : 'label-default');
 $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'medium' => $this->lang->line('medium') ?: 'Medium', 'hard' => $this->lang->line('hard') ?: 'Hard');
 ?>
-<div class="content-wrapper">
+<div class="content-wrapper games-theme">
+<?php $this->load->view('games/theme_css'); ?>
     <section class="content">
         <div class="row">
             <div class="col-md-12">
@@ -42,8 +43,15 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
                 <div class="box box-info">
                     <div class="box-header ptbnull">
                         <h3 class="box-title titlefix"><i class="fa fa-gamepad"></i> <?php echo $this->lang->line('game_library'); ?></h3>
+                        <div class="box-tools pull-right">
+                            <a href="<?php echo site_url('user/simulations'); ?>" class="btn btn-default btn-sm"><i class="fa fa-flask"></i> <?php echo ($this->lang->line('simulation_library') ? $this->lang->line('simulation_library') : 'Simulation Library'); ?></a>
+                        </div>
                     </div>
                     <div class="box-body">
+                        <div class="library-intro">
+                            <strong><?php echo $this->lang->line('game_library'); ?></strong>
+                            <span>Filter assigned games by type, difficulty, and activity level. Open the Simulation Library for fixed virtual labs.</span>
+                        </div>
                         <form method="get" action="<?php echo site_url('user/games'); ?>" class="game-library-filter">
                             <div class="row">
                                 <div class="form-group col-md-4">
@@ -80,7 +88,7 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
                         <?php if (empty($games)) { ?>
                             <div class="alert alert-info"><?php echo $this->lang->line('no_record_found') ?: 'No records found.'; ?></div>
                         <?php } else { ?>
-                            <div class="row game-library-grid">
+                            <div class="game-library-grid">
                                 <?php foreach ($games as $game) { ?>
                                     <?php
                                     $status = !empty($game['library_status']) ? $game['library_status'] : 'active';
@@ -88,7 +96,7 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
                                     $difficulty = !empty($game['difficulty']) ? $game['difficulty'] : 'easy';
                                     $difficulty_class = $difficulty === 'hard' ? 'label-danger' : ($difficulty === 'medium' ? 'label-warning' : 'label-success');
                                     ?>
-                                    <div class="col-lg-3 col-md-4 col-sm-6 game-library-col">
+                                    <div class="game-library-col">
                                         <div class="game-card" data-href="<?php echo site_url('user/games/view/' . (int) $game['id']); ?>">
                                             <div class="game-card-image" style="background-image:url('<?php echo html_escape($image_url($game['image'])); ?>')">
                                                 <span class="label <?php echo $status_class; ?>"><?php echo html_escape(ucfirst($status)); ?></span>
@@ -131,19 +139,22 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
 </div>
 <style>
 .game-library-filter { margin-bottom: 10px; }
+.library-intro { border: 1px solid var(--games-border-color); border-radius: 4px; background: var(--games-soft-bg); color: var(--games-body-color); padding: 10px 12px; margin-bottom: 12px; }
+.library-intro strong { display: block; margin-bottom: 3px; }
+.library-intro span { color: var(--games-muted-color); }
 .library-filter-action { padding-top: 25px; }
-.game-library-grid { display: flex; flex-wrap: wrap; margin-left: -10px; margin-right: -10px; }
-.game-library-col { display: flex; padding-left: 10px; padding-right: 10px; }
-.game-card { border: 1px solid #d2d6de; border-radius: 4px; background: #fff; margin-bottom: 20px; overflow: hidden; cursor: pointer; height: 420px; width: 100%; display: flex; flex-direction: column; transition: box-shadow .15s ease, transform .15s ease; }
-.game-card:hover { box-shadow: 0 3px 12px rgba(0,0,0,.10); transform: translateY(-1px); }
+.game-library-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.game-library-col { display: flex; min-width: 0; }
+.game-card { border: 1px solid var(--games-border-color); border-radius: 4px; background: var(--games-card-bg); color: var(--games-body-color); margin-bottom: 20px; overflow: hidden; cursor: pointer; height: 420px; width: 100%; display: flex; flex-direction: column; transition: box-shadow .15s ease, transform .15s ease; }
+.game-card:hover { box-shadow: var(--games-shadow); transform: translateY(-1px); }
 .game-card-image { height: 140px; aspect-ratio: 16 / 9; background-size: cover; background-position: center; padding: 10px; flex: 0 0 140px; }
 .game-card-body { padding: 12px; flex: 1; overflow: hidden; }
 .game-card-body h4 { margin-top: 8px; min-height: 40px; max-height: 40px; line-height: 1.35; overflow: hidden; }
 .game-card-body p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .game-card-badges .label { display: inline-block; margin: 0 4px 5px 0; }
 .game-card-meta { min-height: 72px; }
-.game-card-meta span { display: block; color: #555; margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.top-preview { border-top: 1px solid #eee; margin-top: 8px; padding-top: 8px; font-size: 12px; max-height: 75px; overflow: hidden; }
+.game-card-meta span { display: block; color: var(--games-muted-color); margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-preview { border-top: 1px solid var(--games-border-color); margin-top: 8px; padding-top: 8px; font-size: 12px; max-height: 75px; overflow: hidden; }
 .top-preview div { margin-top: 5px; }
 .game-card-footer { padding: 0 12px 12px; flex: 0 0 auto; }
 [dir="rtl"] .game-card-meta span, [dir="rtl"] .top-preview { text-align: right; }
@@ -151,6 +162,13 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
     .library-filter-action { padding-top: 0; }
     .game-card { height: auto; min-height: 390px; }
     .game-library-col { display: block; }
+    .game-library-grid { grid-template-columns: 1fr; }
+}
+@media (min-width: 768px) and (max-width: 991px) {
+    .game-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 992px) and (max-width: 1199px) {
+    .game-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 </style>
 <script>

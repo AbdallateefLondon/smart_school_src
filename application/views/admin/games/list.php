@@ -29,7 +29,8 @@ $render_game_cell = function ($record, $column_key) {
     return html_escape(isset($record[$column_key]) ? $record[$column_key] : '');
 };
 ?>
-<div class="content-wrapper">
+<div class="content-wrapper games-theme">
+<?php $this->load->view('games/theme_css'); ?>
     <section class="content-header">
         <h1><i class="fa fa-gamepad"></i> <?php echo html_escape($title); ?></h1>
     </section>
@@ -40,20 +41,38 @@ $render_game_cell = function ($record, $column_key) {
                 <div class="box box-primary">
                     <div class="box-header ptbnull">
                         <h3 class="box-title titlefix"><?php echo html_escape($title); ?></h3>
-                        <?php if (!empty($can_add)) { ?>
+                        <?php if (!empty($can_add) || !empty($bulk_delete_url)) { ?>
                             <div class="box-tools pull-right">
-                                <a href="<?php echo site_url('admin/games/create'); ?>" class="btn btn-primary btn-sm">
-                                    <i class="fa fa-plus"></i> New Game
-                                </a>
+                                <?php if (!empty($bulk_delete_url)) { ?>
+                                    <button type="submit" form="bulkDeleteGamesForm" class="btn btn-danger btn-sm" id="bulkDeleteGamesBtn" disabled onclick="return confirm('Delete selected games?');">
+                                        <i class="fa fa-trash"></i> Delete Selected
+                                    </button>
+                                <?php } ?>
+                                <?php if (!empty($can_add)) { ?>
+                                    <a href="<?php echo site_url('admin/games/create'); ?>" class="btn btn-primary btn-sm">
+                                        <i class="fa fa-plus"></i> New Game
+                                    </a>
+                                <?php } ?>
                             </div>
                         <?php } ?>
                     </div>
                     <div class="box-body">
+                        <?php if (!empty($bulk_delete_url)) { ?>
+                            <div class="games-list-toolbar">
+                                <span class="text-muted">Select multiple games, then delete them in one action.</span>
+                                <span class="pull-right selected-count" id="selectedGamesCount">0 selected</span>
+                            </div>
+                        <?php } ?>
                         <div class="table-responsive mailbox-messages overflow-visible">
                             <div class="download_label"><?php echo html_escape($title); ?></div>
+                            <form method="post" action="<?php echo !empty($bulk_delete_url) ? $bulk_delete_url : '#'; ?>" id="bulkDeleteGamesForm">
+                                <?php if (!empty($bulk_delete_url)) { echo $this->customlib->getCSRF(); } ?>
                             <table class="table table-striped table-bordered table-hover example" data-export-title="<?php echo html_escape($title); ?>">
                                 <thead>
                                     <tr>
+                                        <?php if (!empty($bulk_delete_url)) { ?>
+                                            <th class="noExport bulk-select-col"><input type="checkbox" id="selectAllGames"></th>
+                                        <?php } ?>
                                         <?php foreach ($columns as $column_key => $column_label) { ?>
                                             <th><?php echo html_escape($column_label); ?></th>
                                         <?php } ?>
@@ -66,6 +85,9 @@ $render_game_cell = function ($record, $column_key) {
                                     <?php if (!empty($records)) { ?>
                                         <?php foreach ($records as $record) { ?>
                                             <tr class="<?php echo !empty($row_actions['view']) ? 'game-row-clickable' : ''; ?>" data-href="<?php echo !empty($row_actions['view']) ? html_escape($row_actions['view'] . (int) $record['id']) : ''; ?>">
+                                                <?php if (!empty($bulk_delete_url)) { ?>
+                                                    <td class="bulk-select-col"><input type="checkbox" class="game-bulk-check" name="game_ids[]" value="<?php echo (int) $record['id']; ?>"></td>
+                                                <?php } ?>
                                                 <?php foreach ($columns as $column_key => $column_label) { ?>
                                                     <td><?php echo $render_game_cell($record, $column_key); ?></td>
                                                 <?php } ?>
@@ -92,6 +114,7 @@ $render_game_cell = function ($record, $column_key) {
                                     <?php } ?>
                                 </tbody>
                             </table>
+                            </form>
                         </div>
                     </div>
                 </div>
@@ -103,10 +126,20 @@ $render_game_cell = function ($record, $column_key) {
 .white-space-nowrap { white-space: nowrap; }
 .inline-delete-form { display: inline-block; margin: 0; }
 .game-row-clickable { cursor: pointer; }
+.games-list-toolbar { border: 1px solid var(--games-border-color); border-radius: 4px; background: var(--games-soft-bg); color: var(--games-body-color); padding: 9px 12px; margin-bottom: 12px; }
+.bulk-select-col { width: 36px; text-align: center; vertical-align: middle !important; }
+.selected-count { font-weight: 600; color: var(--games-muted-color); }
 </style>
 <script>
 (function ($) {
     'use strict';
+    function updateBulkState() {
+        var count = $('.game-bulk-check:checked').length;
+        $('#bulkDeleteGamesBtn').prop('disabled', count === 0);
+        $('#selectedGamesCount').text(count + ' selected');
+        $('#selectAllGames').prop('checked', count > 0 && count === $('.game-bulk-check').length);
+    }
+
     $(document).on('click', '.game-row-clickable td', function (event) {
         if ($(event.target).closest('a, button, form, input').length) {
             return;
@@ -116,5 +149,14 @@ $render_game_cell = function ($record, $column_key) {
             window.location.href = href;
         }
     });
+
+    $(document).on('change', '#selectAllGames', function () {
+        $('.game-bulk-check').prop('checked', this.checked);
+        updateBulkState();
+    });
+
+    $(document).on('change', '.game-bulk-check', updateBulkState);
+
+    $(document).ready(updateBulkState);
 })(jQuery);
 </script>

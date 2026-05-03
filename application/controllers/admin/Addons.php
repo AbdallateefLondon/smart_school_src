@@ -165,8 +165,11 @@ class Addons extends Admin_Controller
             $install_sql = true;
             $update_data['uninstall_version'] = $addon_details->current_version;
             $update_data['unistall_by'] = $this->customlib->getStaffID();
+            $update_data['current_version'] = NULL;
+            $update_data['installation_by'] = NULL;
             $update_data['addon_ver'] = NULL;
             $update_data['addon_prod'] = NULL;
+            $update_data['current_stage'] = 0;
             $update_data['last_update'] = date('Y-m-d H:i:s');
             $this->db->where('id', $addon_details->id);
             $this->db->update('addons', $update_data);

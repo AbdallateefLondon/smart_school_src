@@ -24,7 +24,8 @@ $render_game_cell = function ($record, $column_key) {
     return html_escape(isset($record[$column_key]) ? $record[$column_key] : '');
 };
 ?>
-<div class="content-wrapper">
+<div class="content-wrapper games-theme">
+<?php $this->load->view('games/theme_css'); ?>
     <section class="content">
         <div class="row">
             <div class="col-md-12">

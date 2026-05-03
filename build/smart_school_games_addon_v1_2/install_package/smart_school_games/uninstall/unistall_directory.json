@@ -1,0 +1,25 @@
+{
+  "files": [
+    "application/config/smart-school-games-config.php",
+    "application/controllers/admin/Gameachievements.php",
+    "application/controllers/admin/Gamechallenges.php",
+    "application/controllers/admin/Gameleaderboard.php",
+    "application/controllers/admin/Gameparticipants.php",
+    "application/controllers/admin/Gamereports.php",
+    "application/controllers/admin/Games.php",
+    "application/controllers/admin/Gamescores.php",
+    "application/controllers/admin/Gametypes.php",
+    "application/controllers/admin/Simulations.php",
+    "application/controllers/user/Games.php",
+    "application/controllers/user/Simulations.php",
+    "application/libraries/Gameengine_lib.php",
+    "application/libraries/Simulation_lab_lib.php",
+    "application/models/Games_model.php",
+    "application/views/admin/games",
+    "application/views/user/games",
+    "application/views/user/simulations",
+    "application/views/games",
+    "application/language/English/app_files/games_lang.php",
+    "application/language/Arabic/app_files/games_lang.php"
+  ]
+}

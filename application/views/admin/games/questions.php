@@ -14,14 +14,28 @@ for ($i = count($match_pairs); $i < 3; $i++) {
     $match_pairs[] = array('left' => '', 'right' => '', 'right_media' => '');
 }
 $order_items = !empty($interaction['correct_order']) && is_array($interaction['correct_order']) ? $interaction['correct_order'] : array();
-if (empty($order_items) && !empty($edit_question['correct_answer']) && in_array($question_type, array('drag_drop', 'word_arrangement', 'sentence_ordering', 'sequencing'), true)) {
-    $order_items = preg_split('/\r\n|\r|\n|\s+/', $edit_question['correct_answer']);
-    $order_items = array_values(array_filter(array_map('trim', $order_items)));
+if (empty($order_items) && !empty($edit_question['correct_answer'])) {
+    if (in_array($question_type, array('drag_drop', 'sentence_ordering', 'sequencing'), true)) {
+        $raw_order = preg_split('/\r\n|\r|\n/', $edit_question['correct_answer']);
+        $order_items = array_values(array_filter(array_map('trim', $raw_order)));
+        if (empty($order_items)) {
+            $single_item = trim((string) $edit_question['correct_answer']);
+            $order_items = $single_item === '' ? array() : array($single_item);
+        }
+    } elseif ($question_type === 'word_arrangement') {
+        $raw_order = preg_split('/\r\n|\r|\n/', $edit_question['correct_answer']);
+        $order_items = array_values(array_filter(array_map('trim', $raw_order)));
+        if (count($order_items) <= 1) {
+            $letters = preg_split('//u', (string) $edit_question['correct_answer'], -1, PREG_SPLIT_NO_EMPTY);
+            $order_items = is_array($letters) ? array_values(array_filter(array_map('trim', $letters), 'strlen')) : array();
+        }
+    }
 }
 $option_bank = !empty($interaction['options']) && is_array($interaction['options']) ? $interaction['options'] : array();
 $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
 ?>
-<div class="content-wrapper">
+<div class="content-wrapper games-theme">
+<?php $this->load->view('games/theme_css'); ?>
     <section class="content-header">
         <h1><i class="fa fa-question-circle"></i> Manage Questions</h1>
     </section>
@@ -119,9 +133,23 @@ $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
 
                             <div class="question-panel" data-type="drag_drop sentence_ordering sequencing">
                                 <div class="form-group">
-                                    <label><?php echo $this->lang->line('correct_order_items'); ?></label>
-                                    <textarea name="order_items" class="form-control" rows="5" placeholder="One word, sentence, step, or image URL per line"><?php echo html_escape(implode("\n", $order_items)); ?></textarea>
-                                    <p class="text-muted small">Enter the correct sequence. Students will receive the same items shuffled.</p>
+                                    <div class="ordering-panel-header">
+                                        <label><?php echo $this->lang->line('correct_order_items'); ?></label>
+                                        <button type="button" class="btn btn-default btn-xs add-order-row" data-target="#orderingSequenceRows"><i class="fa fa-plus"></i> Add Row</button>
+                                    </div>
+                                    <div id="orderingSequenceRows" class="ordering-rows" data-name="order_sequence_items[]">
+                                        <?php
+                                        $sequence_rows = !empty($order_items) ? $order_items : array('', '', '');
+                                        foreach ($sequence_rows as $item) {
+                                        ?>
+                                            <div class="ordering-row">
+                                                <span class="ordering-row-index"></span>
+                                                <input type="text" name="order_sequence_items[]" class="form-control" value="<?php echo html_escape($item); ?>" placeholder="Enter one word, sentence, step, or image URL">
+                                                <button type="button" class="btn btn-default btn-sm remove-order-row"><i class="fa fa-trash"></i></button>
+                                            </div>
+                                        <?php } ?>
+                                    </div>
+                                    <p class="text-muted small">Each row is one item in the correct sequence. Students will receive the same items shuffled.</p>
                                 </div>
                             </div>
 
@@ -131,8 +159,26 @@ $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
                                     <input type="text" name="word_answer" class="form-control" value="<?php echo $question_type === 'word_arrangement' && isset($edit_question['correct_answer']) ? html_escape($edit_question['correct_answer']) : ''; ?>">
                                 </div>
                                 <div class="form-group">
-                                    <label>Optional Custom Blocks</label>
-                                    <textarea name="order_items" class="form-control" rows="4" placeholder="Leave empty to split the word into letters"><?php echo $question_type === 'word_arrangement' ? html_escape(implode("\n", $order_items)) : ''; ?></textarea>
+                                    <div class="ordering-panel-header">
+                                        <label>Optional Custom Blocks</label>
+                                        <button type="button" class="btn btn-default btn-xs add-order-row" data-target="#wordArrangementRows"><i class="fa fa-plus"></i> Add Row</button>
+                                    </div>
+                                    <div id="wordArrangementRows" class="ordering-rows" data-name="word_arrangement_items[]">
+                                        <?php
+                                        $word_rows = $question_type === 'word_arrangement' ? $order_items : array();
+                                        if (empty($word_rows)) {
+                                            $word_rows = array('', '');
+                                        }
+                                        foreach ($word_rows as $item) {
+                                        ?>
+                                            <div class="ordering-row">
+                                                <span class="ordering-row-index"></span>
+                                                <input type="text" name="word_arrangement_items[]" class="form-control" value="<?php echo html_escape($item); ?>" placeholder="Leave empty to split the answer into letters automatically">
+                                                <button type="button" class="btn btn-default btn-sm remove-order-row"><i class="fa fa-trash"></i></button>
+                                            </div>
+                                        <?php } ?>
+                                    </div>
+                                    <p class="text-muted small">Use one row per block only when you want custom draggable units. Leave the rows empty to split the answer into letters automatically.</p>
                                 </div>
                             </div>
 
@@ -237,10 +283,38 @@ $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
 .option-image-input { margin-top: 5px; }
 .white-space-nowrap { white-space: nowrap; }
 .inline-delete-form { display: inline-block; margin: 0; }
+.ordering-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.ordering-rows { display: flex; flex-direction: column; gap: 8px; }
+.ordering-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 42px; gap: 8px; align-items: center; }
+.ordering-row-index { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 34px; border: 1px solid var(--games-border-color); border-radius: 4px; background: var(--games-soft-bg); color: var(--games-body-color); font-weight: 600; }
+@media (max-width: 767px) {
+    .ordering-panel-header { display: block; }
+    .ordering-panel-header .btn { margin-top: 6px; }
+    .ordering-row { grid-template-columns: 30px minmax(0, 1fr) 38px; }
+}
 </style>
 <script>
 (function ($) {
     'use strict';
+    function refreshOrderingRows($container) {
+        $container.find('.ordering-row').each(function (index) {
+            $(this).find('.ordering-row-index').text(index + 1);
+            var $remove = $(this).find('.remove-order-row');
+            $remove.prop('disabled', $container.find('.ordering-row').length <= 1);
+        });
+    }
+
+    function createOrderingRow(name, value) {
+        value = value || '';
+        return $(
+            '<div class="ordering-row">' +
+                '<span class="ordering-row-index"></span>' +
+                '<input type="text" class="form-control" />' +
+                '<button type="button" class="btn btn-default btn-sm remove-order-row"><i class="fa fa-trash"></i></button>' +
+            '</div>'
+        ).find('input').attr('name', name).val(value).end();
+    }
+
     function showQuestionPanel() {
         var type = $('#questionType').val();
         $('.question-panel').hide();
@@ -252,6 +326,32 @@ $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
         });
     }
     $(document).ready(function () {
+        $('.ordering-rows').each(function () {
+            refreshOrderingRows($(this));
+        });
+
+        $(document).on('click', '.add-order-row', function () {
+            var target = $(this).data('target');
+            var $container = $(target);
+            if (!$container.length) {
+                return;
+            }
+            var name = $container.data('name');
+            $container.append(createOrderingRow(name, ''));
+            refreshOrderingRows($container);
+        });
+
+        $(document).on('click', '.remove-order-row', function () {
+            var $container = $(this).closest('.ordering-rows');
+            if ($container.find('.ordering-row').length <= 1) {
+                $(this).closest('.ordering-row').find('input').val('');
+                refreshOrderingRows($container);
+                return;
+            }
+            $(this).closest('.ordering-row').remove();
+            refreshOrderingRows($container);
+        });
+
         $('#questionType').on('change', showQuestionPanel);
         showQuestionPanel();
     });

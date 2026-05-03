@@ -68,6 +68,12 @@ function execute_sql($file_path)
                 logMessage("Query chunk executed successfully.");
             }
         } while ($CI->db->conn_id->more_results() && $CI->db->conn_id->next_result());
+
+        if ($return_array['status'] && $CI->db->conn_id->errno) {
+            $error = $CI->db->conn_id->error;
+            logMessage("SQL ERROR (post-loop): " . $error);
+            $return_array = ['status' => false, 'msg' => "SQL Error: $error"];
+        }
     } else {
         $error = $CI->db->conn_id->error;
         logMessage("SQL ERROR (init): " . $error);

@@ -202,14 +202,16 @@ class Games_model extends MY_Model
             $definitions[$definition['short_code']] = $definition;
         }
 
-        $types = $this->listGameTypes(true);
-        foreach ($types as $key => $type) {
-            if (isset($definitions[$type['short_code']])) {
-                $types[$key] = array_merge($definitions[$type['short_code']], $type);
+        $template_types = array();
+        foreach ($this->listGameTypes(true) as $type) {
+            if (!isset($definitions[$type['short_code']])) {
+                continue;
             }
+
+            $template_types[] = array_merge($definitions[$type['short_code']], $type);
         }
 
-        return $types;
+        return $template_types;
     }
 
     public function getClassSectionOptions()
@@ -234,7 +236,7 @@ class Games_model extends MY_Model
     {
         return array(
             'class_sections' => $this->getClassSectionOptions(),
-            'game_types'     => $this->listGameTypes(true),
+            'game_types'     => $this->getTemplateGameTypes(),
         );
     }
 
@@ -427,6 +429,22 @@ class Games_model extends MY_Model
     public function deleteGame($id)
     {
         return $this->deleteRecord('games', $id, 'game');
+    }
+
+    public function deleteGames($ids)
+    {
+        $deleted = 0;
+        foreach (array_values(array_unique(array_map('intval', (array) $ids))) as $id) {
+            if ($id <= 0) {
+                continue;
+            }
+
+            if ($this->deleteGame($id)) {
+                $deleted++;
+            }
+        }
+
+        return $deleted;
     }
 
     public function assignClassSections($game_id, $class_section_ids, $assigned_staff_id = null)

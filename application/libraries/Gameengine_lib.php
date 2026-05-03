@@ -114,7 +114,7 @@ class Gameengine_lib
         if ($type === 'drag_drop' || $type === 'word_arrangement' || $type === 'sentence_ordering' || $type === 'sequencing') {
             $expected_order = !empty($interaction['correct_order']) && is_array($interaction['correct_order'])
                 ? $interaction['correct_order']
-                : $this->splitOrderAnswer(isset($question['correct_answer']) ? $question['correct_answer'] : '');
+                : $this->splitOrderAnswer(isset($question['correct_answer']) ? $question['correct_answer'] : '', $type);
             return $this->normalizeOrder($answer) === $this->normalizeOrder($expected_order);
         }
 
@@ -160,7 +160,7 @@ class Gameengine_lib
         return $out;
     }
 
-    private function splitOrderAnswer($value)
+    private function splitOrderAnswer($value, $type = null)
     {
         $value = trim((string) $value);
         if ($value === '') {
@@ -171,7 +171,12 @@ class Gameengine_lib
             return array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $value))));
         }
 
-        return array_values(array_filter(array_map('trim', preg_split('/\s+/', $value))));
+        if ($type === 'word_arrangement') {
+            $letters = preg_split('//u', $value, -1, PREG_SPLIT_NO_EMPTY);
+            return is_array($letters) ? array_values(array_filter(array_map('trim', $letters), 'strlen')) : array();
+        }
+
+        return array($value);
     }
 
     private function normalizeOrder($items)

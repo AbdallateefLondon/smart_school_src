@@ -563,6 +563,9 @@ if ($role == 'student' || $role == 'parent') {
                                 </a>
                                 <ul class="treeview-menu">
                                     <li class="<?php echo set_Submenu('user/games'); ?>"><a href="<?php echo base_url(); ?>user/games"><i class="icon-circle-small"></i><?php echo $this->lang->line('game_library'); ?></a></li>
+                                    <?php if (!$this->studentmodule_lib->hasModule('simulation_library') || $this->studentmodule_lib->hasActive('simulation_library')) {?>
+                                        <li class="<?php echo set_Submenu('user/simulations'); ?>"><a href="<?php echo base_url(); ?>user/simulations"><i class="icon-circle-small"></i><?php echo ($this->lang->line('simulation_library') ? $this->lang->line('simulation_library') : 'Simulation Library'); ?></a></li>
+                                    <?php }?>
                                     <?php if ($this->studentmodule_lib->hasActive('game_challenges')) {?>
                                         <li class="<?php echo set_Submenu('user/games/challenges'); ?>"><a href="<?php echo base_url(); ?>user/games/challenges"><i class="icon-circle-small"></i><?php echo ($this->lang->line('challenges') ? $this->lang->line('challenges') : 'Challenges'); ?></a></li>
                                     <?php }?>

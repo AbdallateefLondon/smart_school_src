@@ -107,6 +107,33 @@ class Games extends Admin_Controller
         redirect('admin/games');
     }
 
+    public function bulk_delete()
+    {
+        $this->guard('game', 'can_delete');
+
+        $ids = $this->input->post('game_ids');
+        if (!is_array($ids)) {
+            $ids = array_filter(explode(',', (string) $ids));
+        }
+
+        $allowed_ids = array();
+        foreach (array_values(array_unique(array_map('intval', $ids))) as $id) {
+            if ($id > 0 && $this->games_model->currentStaffCanManageGame($id)) {
+                $allowed_ids[] = $id;
+            }
+        }
+
+        if (empty($allowed_ids)) {
+            $this->session->set_flashdata('msg', '<div class="alert alert-danger text-left">Select at least one game you are allowed to delete.</div>');
+            redirect('admin/games');
+            return;
+        }
+
+        $deleted = $this->games_model->deleteGames($allowed_ids);
+        $this->session->set_flashdata('msg', '<div class="alert alert-success text-left">' . (int) $deleted . ' game(s) deleted successfully.</div>');
+        redirect('admin/games');
+    }
+
     public function view($id)
     {
         $this->guard('game', 'can_view');
@@ -456,7 +483,10 @@ class Games extends Admin_Controller
             }
             $interaction['data'] = array('mode' => 'drag', 'options' => $options, 'answer' => $correct);
         } elseif (in_array($question_type, array('drag_drop', 'sentence_ordering', 'sequencing'), true)) {
-            $items = $this->linesFromPost('order_items');
+            $items = $this->valuesFromPost('order_sequence_items');
+            if (empty($items)) {
+                $items = $this->linesFromPost('order_items');
+            }
             if (empty($items)) {
                 $items = preg_split('/\s+/', trim((string) $this->input->post('sentence_answer', true)));
                 $items = array_values(array_filter(array_map('trim', $items)));
@@ -468,7 +498,10 @@ class Games extends Admin_Controller
             $interaction['data'] = array('items' => $items, 'correct_order' => $items);
         } elseif ($question_type === 'word_arrangement') {
             $correct = trim((string) $this->input->post('word_answer', true));
-            $items = $this->linesFromPost('order_items');
+            $items = $this->valuesFromPost('word_arrangement_items');
+            if (empty($items)) {
+                $items = $this->linesFromPost('order_items');
+            }
             if (empty($items) && $correct !== '') {
                 $items = preg_split('//u', $correct, -1, PREG_SPLIT_NO_EMPTY);
                 $items = is_array($items) ? $items : array();
@@ -567,17 +600,41 @@ class Games extends Admin_Controller
 
     private function linesFromPost($field)
     {
-        $value = (string) $this->input->post($field, true);
+        $value = $this->input->post($field, true);
+        if (is_array($value)) {
+            return $this->normalizePostedRows($value);
+        }
+
+        $value = (string) $value;
         $lines = preg_split('/\r\n|\r|\n/', $value);
+        return $this->normalizePostedRows($lines);
+    }
+
+    private function valuesFromPost($field)
+    {
+        $value = $this->input->post($field, true);
+        if (is_array($value)) {
+            return $this->normalizePostedRows($value);
+        }
+
+        if ($value === null) {
+            return array();
+        }
+
+        return $this->normalizePostedRows(array($value));
+    }
+
+    private function normalizePostedRows($rows)
+    {
         $out = array();
-        foreach ($lines as $line) {
-            $line = trim((string) $line);
-            if ($line !== '') {
-                $out[] = $line;
+        foreach ((array) $rows as $row) {
+            $row = trim((string) $row);
+            if ($row !== '') {
+                $out[] = $row;
             }
         }
 
-        return $out;
+        return array_values($out);
     }
 
     private function buildRulesFromPost($game_type)
@@ -642,7 +699,10 @@ class Games extends Admin_Controller
         }
 
         if ($engine === 'ordering_engine') {
-            $items = array_filter(array_map('trim', explode("\n", (string) $this->input->post('order_items', true))));
+            $items = $this->valuesFromPost('order_sequence_items');
+            if (empty($items)) {
+                $items = $this->linesFromPost('order_items');
+            }
             if (count($items) < 2) {
                 return array('valid' => false, 'message' => 'Add at least two ordered items.');
             }
@@ -695,6 +755,8 @@ class Games extends Admin_Controller
             'records'     => $records,
             'columns'     => $columns,
             'can_add'     => $this->rbac->hasPrivilege('game', 'can_add'),
+            'can_delete'  => $this->rbac->hasPrivilege('game', 'can_delete'),
+            'bulk_delete_url' => $this->rbac->hasPrivilege('game', 'can_delete') ? site_url('admin/games/bulk_delete') : null,
             'row_actions' => array(
                 'view'   => site_url('admin/games/view/'),
                 'edit'   => $this->rbac->hasPrivilege('game', 'can_edit') ? site_url('admin/games/edit/') : null,

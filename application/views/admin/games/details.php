@@ -6,7 +6,8 @@ if (!preg_match('/^https?:\/\//i', $game_image)) {
     $game_image = base_url($game_image);
 }
 ?>
-<div class="content-wrapper">
+<div class="content-wrapper games-theme">
+<?php $this->load->view('games/theme_css'); ?>
     <section class="content-header">
         <h1><i class="fa fa-gamepad"></i> <?php echo html_escape($game['title']); ?></h1>
     </section>
@@ -177,5 +178,5 @@ if (!preg_match('/^https?:\/\//i', $game_image)) {
 <style>
 .game-label { display: inline-block; margin: 0 6px 6px 0; padding: 6px 10px; }
 .inline-delete-form { display: inline-block; margin: 0; }
-.game-detail-image { width: 100%; height: 170px; object-fit: cover; border-radius: 4px; margin-bottom: 12px; border: 1px solid #ddd; }
+.game-detail-image { width: 100%; height: 170px; object-fit: cover; border-radius: 4px; margin-bottom: 12px; border: 1px solid var(--games-border-color); }
 </style>
