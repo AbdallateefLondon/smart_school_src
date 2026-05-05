@@ -18,6 +18,12 @@ WHERE pc.short_code IN ('game_type', 'game', 'game_challenge', 'game_report', 's
 
 DELETE FROM `sidebar_sub_menus`
 WHERE `url` IN (
+    'admin/gametypes',
+    'admin/gamechallenges',
+    'admin/gameparticipants',
+    'admin/gamescores',
+    'admin/gameachievements',
+    'admin/gameleaderboard',
     'admin/games/create',
     'admin/games',
     'admin/gamereports',
@@ -28,7 +34,7 @@ DELETE FROM `sidebar_menus`
 WHERE `activate_menu` = 'games';
 
 DELETE FROM `permission_student`
-WHERE `short_code` IN ('games', 'game_challenges', 'game_scores', 'game_achievements', 'simulation_library');
+WHERE `short_code` IN ('games', 'game_challenges', 'game_scores', 'game_achievements', 'game_leaderboard', 'simulation_library');
 
 DELETE FROM `permission_category`
 WHERE `short_code` IN ('game_type', 'game', 'game_challenge', 'game_report', 'simulation_library', 'game_participation', 'game_score', 'game_achievement', 'game_leaderboard');

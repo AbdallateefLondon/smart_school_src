@@ -10,7 +10,8 @@ $status = !empty($game['library_status']) ? $game['library_status'] : 'active';
 $status_class = $status === 'active' ? 'label-success' : ($status === 'upcoming' ? 'label-info' : 'label-default');
 $difficulty = !empty($game['difficulty']) ? $game['difficulty'] : 'easy';
 $difficulty_class = $difficulty === 'hard' ? 'label-danger' : ($difficulty === 'medium' ? 'label-warning' : 'label-success');
-$primary_challenge = !empty($game['challenges']) ? $game['challenges'][0] : array();
+$primary_challenge = !empty($game['featured_challenge']) ? $game['featured_challenge'] : (!empty($game['challenges']) ? $game['challenges'][0] : array());
+$access_state = isset($access_state) && is_array($access_state) ? $access_state : array('allowed' => false, 'status' => 'inactive', 'message' => '');
 ?>
 <div class="content-wrapper games-theme">
 <?php $this->load->view('games/theme_css'); ?>
@@ -32,25 +33,38 @@ $primary_challenge = !empty($game['challenges']) ? $game['challenges'][0] : arra
                             <span class="label label-primary"><?php echo html_escape($game['game_type_name']); ?></span>
                         </div>
                         <h4>Description</h4>
-                        <p><?php echo nl2br(html_escape(!empty($game['description']) ? $game['description'] : 'No description has been added.')); ?></p>
+                        <div><?php echo !empty($game['description']) ? $game['description'] : '<p class="text-muted">No description has been added.</p>'; ?></div>
                         <h4>Instructions</h4>
-                        <p><?php echo nl2br(html_escape(!empty($game['instructions']) ? $game['instructions'] : 'Open the challenge and answer each question carefully.')); ?></p>
+                        <div><?php echo !empty($game['instructions']) ? $game['instructions'] : '<p class="text-muted">Open the challenge and answer each question carefully.</p>'; ?></div>
                         <div class="row game-detail-stats">
                             <div class="col-sm-3"><strong><?php echo (int) $game['questions_count']; ?></strong><span>Questions</span></div>
                             <div class="col-sm-3"><strong><?php echo (int) $game['participants_count']; ?></strong><span>Participants</span></div>
                             <div class="col-sm-3"><strong><?php echo !empty($primary_challenge['time_limit_seconds']) ? (int) $primary_challenge['time_limit_seconds'] : 'No'; ?></strong><span>Time Limit</span></div>
                             <div class="col-sm-3"><strong><?php echo html_escape(!empty($game['teacher_name']) ? $game['teacher_name'] : 'Teacher'); ?></strong><span>Teacher</span></div>
                         </div>
+                        <?php if (!empty($primary_challenge['start_at']) || !empty($primary_challenge['end_at'])) { ?>
+                            <p class="text-muted"><i class="fa fa-calendar"></i> Available: <?php echo html_escape(!empty($primary_challenge['start_at']) ? $primary_challenge['start_at'] : 'Now'); ?><?php echo !empty($primary_challenge['end_at']) ? ' to ' . html_escape($primary_challenge['end_at']) : ''; ?></p>
+                        <?php } ?>
                         <?php if (!empty($primary_challenge['time_limit_seconds'])) { ?>
                             <p class="text-muted"><i class="fa fa-clock-o"></i> A countdown timer will appear when you start playing.</p>
                         <?php } ?>
+                        <?php if (!empty($access_state['message']) && empty($access_state['allowed'])) { ?>
+                            <div class="alert alert-info"><?php echo html_escape($access_state['message']); ?></div>
+                        <?php } ?>
+                        <?php if (!empty($access_state['attempts_allowed'])) { ?>
+                            <p class="text-muted"><i class="fa fa-repeat"></i> Attempts: <?php echo (int) $access_state['attempts_used']; ?> used / <?php echo (int) $access_state['attempts_allowed']; ?> allowed</p>
+                        <?php } ?>
                     </div>
                     <div class="box-footer">
-                        <?php if (!empty($primary_challenge) && $status === 'active') { ?>
-                            <a href="<?php echo site_url('user/games/play/' . (int) $primary_challenge['id']); ?>" class="btn btn-success"><i class="fa fa-play"></i> Start Game</a>
-                        <?php } elseif ($status === 'upcoming') { ?>
+                        <?php if (!empty($primary_challenge) && !empty($access_state['allowed'])) { ?>
+                            <a href="<?php echo site_url('user/games/play/' . (int) $primary_challenge['id']); ?>" class="btn btn-success"><i class="fa fa-play"></i> Enter Game</a>
+                        <?php } elseif (!empty($access_state['status']) && $access_state['status'] === 'not_assigned') { ?>
+                            <button type="button" class="btn btn-default" disabled>Not Assigned</button>
+                        <?php } elseif (!empty($access_state['status']) && $access_state['status'] === 'attempts_exhausted') { ?>
+                            <button type="button" class="btn btn-default" disabled>Attempts Used</button>
+                        <?php } elseif ($status === 'upcoming' || (!empty($access_state['status']) && $access_state['status'] === 'upcoming')) { ?>
                             <button type="button" class="btn btn-default" disabled>Coming Soon</button>
-                        <?php } elseif ($status === 'ended') { ?>
+                        <?php } elseif ($status === 'ended' || (!empty($access_state['status']) && $access_state['status'] === 'ended')) { ?>
                             <button type="button" class="btn btn-default" disabled>Game Ended</button>
                         <?php } else { ?>
                             <button type="button" class="btn btn-default" disabled>No Published Challenge</button>
@@ -76,7 +90,9 @@ $primary_challenge = !empty($game['challenges']) ? $game['challenges'][0] : arra
                             </tbody>
                         </table>
                         <?php if (empty($game['my_scores'])) { ?>
-                            <p class="text-muted">You have not submitted this game yet.</p>
+                            <p class="text-muted">
+                                <?php echo !empty($game['has_hidden_scores']) ? 'Your results will appear here after your teacher publishes them.' : 'You have not submitted this game yet.'; ?>
+                            </p>
                         <?php } ?>
                     </div>
                 </div>
@@ -115,18 +131,9 @@ $primary_challenge = !empty($game['challenges']) ? $game['challenges'][0] : arra
                 </div>
 
                 <div class="box box-primary">
-                    <div class="box-header ptbnull"><h3 class="box-title titlefix">Questions</h3></div>
+                    <div class="box-header ptbnull"><h3 class="box-title titlefix">How It Works</h3></div>
                     <div class="box-body">
-                        <?php if (!empty($game['questions'])) { ?>
-                            <?php foreach ($game['questions'] as $index => $question) { ?>
-                                <div class="question-preview">
-                                    <span class="badge"><?php echo $index + 1; ?></span>
-                                    <?php echo html_escape($question['question_text']); ?>
-                                </div>
-                            <?php } ?>
-                        <?php } else { ?>
-                            <p class="text-muted">Questions have not been published yet.</p>
-                        <?php } ?>
+                        <p class="text-muted">Questions stay hidden until you enter the game. Review the instructions above, then start when you are ready.</p>
                     </div>
                 </div>
             </div>
@@ -141,7 +148,6 @@ $primary_challenge = !empty($game['challenges']) ? $game['challenges'][0] : arra
 .game-detail-stats .col-sm-3:last-child { border-right: 0; }
 .game-detail-stats strong { display: block; font-size: 18px; }
 .game-detail-stats span { display: block; color: var(--games-muted-color); }
-.question-preview { border-bottom: 1px solid var(--games-border-color); padding: 8px 0; }
 @media (max-width: 767px) {
     .game-detail-stats .col-sm-3 { border-right: 0; margin-bottom: 10px; }
     .game-hero-image { height: 180px; }

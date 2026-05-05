@@ -34,7 +34,9 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
                                 <div class="progress progress-xs">
                                     <div class="progress-bar progress-bar-primary" style="width:<?php echo (int) $level_summary['progress_percent']; ?>%"></div>
                                 </div>
-                                <span class="small text-muted"><?php echo empty($level_summary['next_level']) ? 'Level 10 reached' : html_escape($level_summary['progress_percent'] . '% to Level ' . $level_summary['next_level']); ?></span>
+                                <span class="small text-muted">
+                                    <?php echo empty($level_summary['next_level']) ? html_escape($level_summary['progress_label']) : html_escape($level_summary['progress_percent'] . '% to ' . $level_summary['next_rank_title']); ?>
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -95,6 +97,7 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
                                     $status_class = $status === 'active' ? 'label-success' : ($status === 'upcoming' ? 'label-info' : 'label-default');
                                     $difficulty = !empty($game['difficulty']) ? $game['difficulty'] : 'easy';
                                     $difficulty_class = $difficulty === 'hard' ? 'label-danger' : ($difficulty === 'medium' ? 'label-warning' : 'label-success');
+                                    $access = !empty($game['access_state']) && is_array($game['access_state']) ? $game['access_state'] : array('allowed' => false, 'status' => 'inactive', 'message' => '');
                                     ?>
                                     <div class="game-library-col">
                                         <div class="game-card" data-href="<?php echo site_url('user/games/view/' . (int) $game['id']); ?>">
@@ -122,9 +125,16 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
                                                         <?php } ?>
                                                     </div>
                                                 <?php } ?>
+                                                <?php if (!empty($access['message']) && empty($access['allowed'])) { ?>
+                                                    <div class="game-access-note"><?php echo html_escape($access['message']); ?></div>
+                                                <?php } ?>
                                             </div>
                                             <div class="game-card-footer">
-                                                <a href="<?php echo site_url('user/games/view/' . (int) $game['id']); ?>" class="btn btn-primary btn-block"><?php echo $this->lang->line('view_game'); ?></a>
+                                                <?php if (!empty($access['allowed']) && !empty($game['challenge_id'])) { ?>
+                                                    <a href="<?php echo site_url('user/games/play/' . (int) $game['challenge_id']); ?>" class="btn btn-success btn-block"><?php echo $this->lang->line('start_game') ?: 'Enter Game'; ?></a>
+                                                <?php } else { ?>
+                                                    <a href="<?php echo site_url('user/games/view/' . (int) $game['id']); ?>" class="btn btn-primary btn-block"><?php echo $this->lang->line('view_game'); ?></a>
+                                                <?php } ?>
                                             </div>
                                         </div>
                                     </div>
@@ -156,6 +166,7 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
 .game-card-meta span { display: block; color: var(--games-muted-color); margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top-preview { border-top: 1px solid var(--games-border-color); margin-top: 8px; padding-top: 8px; font-size: 12px; max-height: 75px; overflow: hidden; }
 .top-preview div { margin-top: 5px; }
+.game-access-note { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--games-border-color); color: var(--games-muted-color); font-size: 12px; line-height: 1.4; min-height: 42px; }
 .game-card-footer { padding: 0 12px 12px; flex: 0 0 auto; }
 [dir="rtl"] .game-card-meta span, [dir="rtl"] .top-preview { text-align: right; }
 @media (max-width: 767px) {

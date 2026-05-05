@@ -1,164 +1,162 @@
-# Troubleshooting
+# Troubleshooting Guide
 
-This document records the exact issues we hit during real Smart School testing and how to diagnose them.
+This guide documents the major issues found during the Games addon build and how to diagnose them.
 
-## 1. Uninstall finishes, but the addon still looks installed
+## 1. Addon still shows as installed after uninstall
 
 ### Symptom
 
 - Addons page still shows `Uninstall`
-- Games cannot be installed again
-- Smart School behaves as if the addon is still active
+- reinstall is blocked
 
-### Root cause
+### Cause
 
-`addons.current_version` was not being cleared during uninstall.
+Smart School can leave addon state in the `addons` table instead of clearing install state properly.
 
 ### Check
 
-Inspect the addon row:
+- `addons.current_version`
+- `addons.current_stage`
+- `addons.installation_by`
 
-```sql
-SELECT id, directory, current_version, installation_by, addon_prod, addon_ver, current_stage
-FROM addons
-WHERE directory = 'smart_school_games';
-```
-
-### Correct state after uninstall
+### Expected uninstall state
 
 - `current_version = NULL`
-- `installation_by = NULL`
-- `addon_prod = NULL`
-- `addon_ver = NULL`
 - `current_stage = 0`
+- `installation_by = NULL`
 
 ### Fix
 
-Use the patched:
+This release includes the lifecycle compatibility update in:
 
 - `application/controllers/admin/Addons.php`
+- `application/helpers/addon_helper.php`
 
-## 2. Install says success, but Games does not appear in the sidebar
+If another deployment still has the old core behavior, merge those files or use `MANUAL_INSTALL.md`.
+
+## 2. Install says success but Games menu does not appear
 
 ### Symptom
 
-- success message appears
-- no Games menu in admin or student UI
-- addon files may exist, but the module is not visible
+- install success message shown
+- sidebar menus missing
 
-### Root cause
+### Cause
 
-Installer SQL failed partway through because it targeted the wrong schema:
+Usually one of:
 
-- nonexistent `modules` table
-- nonexistent `permission_group.sort_order`
-- broken `sidebar_menus` insert
-
-Smart School still reported success because the addon SQL runner was not surfacing the last SQL error.
+- installer SQL stopped on an error
+- menu rows were not inserted
+- permission rows were not inserted
+- addon manager masked the SQL failure
 
 ### Check
 
-Confirm these records exist:
-
-```sql
-SELECT * FROM permission_group WHERE short_code = 'games';
-SELECT * FROM sidebar_menus WHERE activate_menu = 'games';
-SELECT * FROM sidebar_sub_menus WHERE url IN ('admin/games/create', 'admin/games', 'admin/gamereports', 'admin/simulations');
-```
-
-### Fix
-
-Use:
-
-- corrected install SQL in `database/games_module_full_install.sql`
-- patched `application/helpers/addon_helper.php`
-
-## 3. Upload works, but Smart School will not accept the addon package
-
-### Symptom
-
-- upload rejected
-- addon is not recognized
-
-### Root cause
-
-Smart School checks the addon registry before it accepts the uploaded zip.
-
-### Fix
-
-Run:
-
-- `build/smart_school_games_addon_v1_2/install_package/smart_school_games/docs/PREUPLOAD_REGISTRY_SEED.sql`
-
-## 4. Direct URL works, but the sidebar menu is missing
-
-### Symptom
-
-- `/admin/games` opens
-- menu does not appear
-
-### Likely cause
-
-- missing `sidebar_menus` row
-- missing `sidebar_sub_menus` row
-- missing `roles_permissions`
-- missing `permission_student`
-
-### Check
-
-```sql
-SELECT * FROM sidebar_menus WHERE activate_menu = 'games';
-SELECT * FROM roles_permissions WHERE role_id IN (1,2,7) AND perm_cat_id IN (
-  SELECT id FROM permission_category WHERE short_code IN ('game','game_report','simulation_library')
-);
-SELECT * FROM permission_student WHERE short_code IN ('games','game_challenges','game_scores','game_achievements','simulation_library');
-```
-
-## 5. Addon files are copied, but pages still fail
-
-### Check direct paths
-
-- `/admin/games`
-- `/admin/gamereports`
-- `/admin/simulations`
-- `/user/games`
-- `/user/simulations`
-
-If these routes return login redirects rather than `404`, controller wiring is present and the problem is usually menu/permission state, not routing.
-
-## 6. Cache confusion
-
-### Symptom
-
-- permissions look correct in DB
-- sidebar still seems stale
-
-### What to do
-
-- hard refresh browser
-- log out and back in
-- verify that the active role actually has the new permissions
-
-## 7. What a healthy lifecycle should look like
-
-### Install
-
-- addon row exists
-- `current_version = 1.2`
 - `permission_group.short_code = 'games'`
-- sidebar rows exist
-- `game_*` tables exist
+- `permission_category`
+- `roles_permissions`
+- `permission_student`
+- `sidebar_menus`
+- `sidebar_sub_menus`
 
-### Uninstall
+### Fix
 
-- `current_version = NULL`
-- Games sidebar rows removed
-- Games permission rows removed
-- `game_*` tables removed
+This release ships corrected installer SQL and the hardened SQL error path via `addon_helper.php`.
 
-### Reinstall
+## 3. Game stays Upcoming after scheduled time
 
-- install button appears again
-- install completes
-- menus reappear
-- pages resolve normally
+### Symptom
+
+- game shows `Upcoming`
+- Enter button never appears
+
+### Cause
+
+Usually:
+
+- school timezone mismatch
+- runtime comparison not aligned with Smart School time handling
+
+### Check
+
+- `sch_settings.timezone`
+- challenge `start_at` / `end_at`
+- current platform time
+
+### Fix
+
+Games v1.3 aligns runtime scheduling with the Smart School / Online Exam style. School timezone should also match the real school timezone.
+
+## 4. Hidden results never become visible later
+
+### Symptom
+
+- student submitted while result publishing was off
+- teacher later enables publishing
+- old results still hidden
+
+### Cause
+
+Historical score rows were not synchronized after the publish flag changed.
+
+### Fix
+
+This release syncs existing stored score rows when publishing is enabled later. If needed, inspect:
+
+- `game_scores.is_published`
+- `game_scores.result_status`
+- `game_scores.published_at`
+
+## 5. Attempt count does not reduce correctly
+
+### Symptom
+
+- student starts a game
+- submit completes
+- attempts shown to student do not look reduced
+
+### Cause
+
+Attempt counts can drift if counted from a mutable participant row instead of the stable Smart School identity.
+
+### Fix
+
+v1.3 counts attempts using:
+
+- `student_session_id`
+- `challenge_id`
+- `session_id`
+
+That is now the canonical attempt identity path.
+
+## 6. Student still sees old records after unassignment
+
+### Symptom
+
+- teacher unassigns a student
+- attempts or scores still appear
+
+### Fix
+
+v1.3 purges game participation records on unassignment:
+
+- attempts
+- scores
+- achievements
+- leaderboard cache rows
+
+Reassignment starts fresh.
+
+## 7. Reports look empty or incomplete
+
+### Check
+
+- assignment exists
+- selected class/section match the assigned cohort
+- game has attempts or published scores where required
+- report filters are fully selected
+
+Remember:
+
+- reports are filter-driven
+- student visibility and published-result visibility are different concerns

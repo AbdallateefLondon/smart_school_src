@@ -1,3 +1,6 @@
+<script src="<?php echo base_url(); ?>backend/plugins/ckeditor/ckeditor.js"></script>
+<script src="<?php echo base_url(); ?>backend/js/ckeditor_config.js"></script>
+<script src="<?php echo base_url(); ?>backend/plugins/ckeditor/adapters/jquery.js"></script>
 <?php
 $old_game_type_id = isset($old['game_type_id']) ? $old['game_type_id'] : '';
 $old_sections     = isset($old['class_section_ids']) && is_array($old['class_section_ids']) ? $old['class_section_ids'] : array();
@@ -32,12 +35,21 @@ foreach ($templates as $template) {
     }
 }
 $templates_by_category = array();
+$template_lookup = array();
 foreach ($templates as $template) {
     $category = isset($template['category']) && $template['category'] !== '' ? $template['category'] : 'Learning Activity';
     if (!isset($templates_by_category[$category])) {
         $templates_by_category[$category] = array();
     }
     $templates_by_category[$category][] = $template;
+    $template_lookup[(string) $template['id']] = array(
+        'id'          => (int) $template['id'],
+        'name'        => $template['name'],
+        'category'    => isset($template['category']) ? $template['category'] : 'Learning Activity',
+        'use_case'    => isset($template['use_case']) ? $template['use_case'] : $template['description'],
+        'description' => $template['description'],
+        'engine_key'  => $template['engine_key'],
+    );
 }
 $template_icons = array(
     'mcq_engine'        => 'fa-check-square-o',
@@ -49,6 +61,12 @@ $template_icons = array(
     'ordering_engine'   => 'fa-sort-numeric-asc',
 );
 $template_count = count($templates);
+$available_from = isset($old['available_from']) ? $old['available_from'] : '';
+$available_to = isset($old['available_to']) ? $old['available_to'] : '';
+$selected_score_policy = isset($old['score_policy']) ? $old['score_policy'] : 'best_attempt';
+$submit_popup_mode = isset($old['submit_popup_mode']) ? $old['submit_popup_mode'] : 'show_score';
+$publish_result = !empty($old['publish_result']);
+$is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_active'] === 1;
 ?>
 <div class="content-wrapper games-theme">
 <?php $this->load->view('games/theme_css'); ?>
@@ -57,6 +75,7 @@ $template_count = count($templates);
     </section>
     <section class="content">
         <form method="post" action="<?php echo $form_action; ?>">
+            <?php echo $this->customlib->getCSRF(); ?>
             <div class="row">
                 <?php if (!$is_edit) { ?>
                 <div class="col-md-12">
@@ -81,7 +100,7 @@ $template_count = count($templates);
                                         <span class="builder-step-badge">1</span>
                                         <div>
                                             <strong>Choose a guided activity template</strong>
-                                            <span>Start from a supported classroom interaction, then add your questions, timing, class, and section. Simulation labs are kept separate in the Simulation Library.</span>
+                                            <span>Select one supported template, then configure scheduling, assignment, questions, and results behavior.</span>
                                         </div>
                                     </div>
                                     <div class="builder-template-count">
@@ -90,52 +109,54 @@ $template_count = count($templates);
                                     </div>
                                 </div>
                                 <div class="template-quick-guide">
-                                    <span><i class="fa fa-mouse-pointer"></i> Select one template</span>
-                                    <span><i class="fa fa-edit"></i> Customize content next</span>
-                                    <span><i class="fa fa-users"></i> Assign to class and section</span>
+                                    <span><i class="fa fa-list"></i> Select one template</span>
+                                    <span><i class="fa fa-calendar"></i> Schedule availability</span>
+                                    <span><i class="fa fa-users"></i> Assign students next</span>
                                 </div>
                             </div>
                             <?php if (empty($templates_by_category)) { ?>
                                 <div class="alert alert-warning">No creatable game templates are active.</div>
-                            <?php } ?>
-                            <?php foreach ($templates_by_category as $category => $category_templates) { ?>
-                                <div class="template-group">
-                                    <div class="template-group-title">
-                                        <h4><?php echo html_escape($category); ?></h4>
-                                        <span><?php echo count($category_templates); ?> template<?php echo count($category_templates) === 1 ? '' : 's'; ?></span>
+                            <?php } else { ?>
+                                <div class="row">
+                                    <div class="col-md-5">
+                                        <div class="form-group">
+                                            <label>Game Template</label><small class="req"> *</small>
+                                            <select name="game_type_id" id="game_template_select" class="form-control">
+                                                <option value="">Select Template</option>
+                                                <?php foreach ($templates_by_category as $category => $category_templates) { ?>
+                                                    <optgroup label="<?php echo html_escape($category); ?>">
+                                                        <?php foreach ($category_templates as $template) { ?>
+                                                            <option value="<?php echo (int) $template['id']; ?>" data-engine="<?php echo html_escape($template['engine_key']); ?>" <?php echo (string) $template['id'] === (string) $old_game_type_id ? 'selected' : ''; ?>>
+                                                                <?php echo html_escape($template['name']); ?>
+                                                            </option>
+                                                        <?php } ?>
+                                                    </optgroup>
+                                                <?php } ?>
+                                            </select>
+                                            <p class="text-muted small">Use the dropdown to keep template selection quick, clear, and easy to review.</p>
+                                        </div>
                                     </div>
-                                    <div class="row template-grid">
-                                        <?php foreach ($category_templates as $template) { ?>
-                                            <?php $checked = (string) $template['id'] === (string) $old_game_type_id; ?>
-                                            <?php $icon = isset($template_icons[$template['engine_key']]) ? $template_icons[$template['engine_key']] : 'fa-gamepad'; ?>
-                                            <div class="col-md-4 col-sm-6 template-grid-col">
-                                                <label class="game-template-option">
-                                                    <input type="radio" name="game_type_id" value="<?php echo (int) $template['id']; ?>" data-engine="<?php echo html_escape($template['engine_key']); ?>" <?php echo $checked ? 'checked' : ''; ?>>
-                                                    <span class="template-card">
-                                                        <span class="template-selected-mark"><i class="fa fa-check"></i></span>
-                                                        <span class="template-card-header">
-                                                            <span class="template-icon"><i class="fa <?php echo $icon; ?>"></i></span>
-                                                            <span class="template-title-wrap">
-                                                                <strong><?php echo html_escape($template['name']); ?></strong>
-                                                                <small><?php echo html_escape(isset($template['category']) ? $template['category'] : 'Learning Activity'); ?></small>
-                                                            </span>
-                                                        </span>
-                                                        <em><?php echo html_escape(isset($template['use_case']) ? $template['use_case'] : $template['description']); ?></em>
-                                                        <span class="template-engine">
-                                                            <i class="fa fa-cogs"></i>
-                                                            <?php echo html_escape(str_replace('_', ' ', $template['engine_key'])); ?>
-                                                        </span>
-                                                    </span>
-                                                </label>
+                                    <div class="col-md-7">
+                                        <div class="template-preview-card" id="templatePreviewCard">
+                                            <div class="template-preview-empty" id="templatePreviewEmpty">
+                                                Choose a template to see its activity type, learning use case, and engine behavior.
                                             </div>
-                                        <?php } ?>
+                                            <div class="template-preview-content hidden" id="templatePreviewContent">
+                                                <div class="template-preview-header">
+                                                    <span class="template-icon" id="templatePreviewIcon"><i class="fa fa-gamepad"></i></span>
+                                                    <div class="template-preview-titles">
+                                                        <strong id="templatePreviewName"></strong>
+                                                        <small id="templatePreviewCategory"></small>
+                                                    </div>
+                                                </div>
+                                                <p id="templatePreviewUseCase"></p>
+                                                <div class="template-engine">
+                                                    <i class="fa fa-cogs"></i>
+                                                    <span id="templatePreviewEngine"></span>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                            <?php } ?>
-                            <?php if (!empty($templates_by_category)) { ?>
-                                <div class="template-helper">
-                                    <i class="fa fa-lightbulb-o"></i>
-                                    Choose the interaction model first, then configure class, section, timing, and questions.
                                 </div>
                             <?php } ?>
                         </div>
@@ -161,32 +182,23 @@ $template_count = count($templates);
                                 <div class="form-group col-md-6">
                                     <label>Title</label><small class="req"> *</small>
                                     <input type="text" name="title" class="form-control" value="<?php echo html_escape(isset($old['title']) ? $old['title'] : ''); ?>" placeholder="Example: Grade 1 Science Quiz">
-                                    <p class="text-muted small"><?php echo $this->lang->line('field_help_title'); ?> Example: Grade 1 Science Quiz</p>
+                                    <p class="text-muted small">The student-facing title used in the Games library and reports.</p>
                                 </div>
                                 <div class="form-group col-md-3">
-                                    <label><?php echo $this->lang->line('difficulty'); ?></label>
+                                    <label>Difficulty</label>
                                     <select name="difficulty" class="form-control">
                                         <?php foreach (array('easy' => 'Easy', 'medium' => 'Medium', 'hard' => 'Hard') as $value => $label) { ?>
                                             <option value="<?php echo $value; ?>" <?php echo (isset($old['difficulty']) && $old['difficulty'] === $value) ? 'selected' : ''; ?>><?php echo $label; ?></option>
                                         <?php } ?>
                                     </select>
-                                    <p class="text-muted small"><?php echo $this->lang->line('field_help_difficulty'); ?></p>
+                                    <p class="text-muted small">A simple label shown in the library and details pages.</p>
                                 </div>
                                 <div class="form-group col-md-3">
-                                    <label><?php echo $this->lang->line('game_image'); ?></label>
+                                    <label>Game Image</label>
                                     <input type="text" name="image" class="form-control" value="<?php echo html_escape(isset($old['image']) ? $old['image'] : ''); ?>" placeholder="Image URL or uploads path">
-                                    <p class="text-muted small"><?php echo $this->lang->line('field_help_game_image'); ?></p>
+                                    <p class="text-muted small">Optional preview image shown in the student library.</p>
                                 </div>
-                                <div class="form-group col-md-3">
-                                    <label>Start Date</label>
-                                    <input type="date" name="start_date" class="form-control" value="<?php echo html_escape(isset($old['start_date']) ? $old['start_date'] : ''); ?>">
-                                    <p class="text-muted small">When students can begin seeing or playing the game.</p>
-                                </div>
-                                <div class="form-group col-md-3">
-                                    <label>End Date</label>
-                                    <input type="date" name="end_date" class="form-control" value="<?php echo html_escape(isset($old['end_date']) ? $old['end_date'] : ''); ?>">
-                                    <p class="text-muted small">After this date the game is marked as ended.</p>
-                                </div>
+
                                 <div class="form-group col-md-6">
                                     <label>Class</label><small class="req"> *</small>
                                     <select id="game_class_id" class="form-control">
@@ -206,17 +218,44 @@ $template_count = count($templates);
                                     <select id="game_class_section_id" name="class_section_ids[]" class="form-control" <?php echo empty($class_sections) ? 'disabled' : ''; ?>>
                                         <option value="">Select Section</option>
                                     </select>
-                                    <p class="text-muted small">Select a class first, then choose one of its sections.</p>
+                                    <p class="text-muted small">The game is published to this class/section, then students are assigned individually in the next step.</p>
                                 </div>
-                                <div class="form-group col-md-4">
+
+                                <div class="form-group col-md-3">
+                                    <label>Available From</label>
+                                    <div class="input-group">
+                                        <input type="text" name="available_from" id="available_from" class="form-control datetime_twelve_hour" value="<?php echo html_escape($available_from); ?>" placeholder="Select start date and time">
+                                        <span class="input-group-addon"><i class="fa fa-calendar"></i></span>
+                                    </div>
+                                    <p class="text-muted small">Students can start once this time is reached.</p>
+                                </div>
+                                <div class="form-group col-md-3">
+                                    <label>Available To</label>
+                                    <div class="input-group">
+                                        <input type="text" name="available_to" id="available_to" class="form-control datetime_twelve_hour" value="<?php echo html_escape($available_to); ?>" placeholder="Select end date and time">
+                                        <span class="input-group-addon"><i class="fa fa-calendar"></i></span>
+                                    </div>
+                                    <p class="text-muted small">After this time, the game moves to the closed state.</p>
+                                </div>
+                                <div class="form-group col-md-3">
                                     <label>Max Attempts</label>
                                     <input type="number" min="1" name="max_attempts" class="form-control" value="<?php echo html_escape(isset($old['max_attempts']) ? $old['max_attempts'] : '1'); ?>">
-                                    <p class="text-muted small"><?php echo $this->lang->line('field_help_max_attempts'); ?></p>
+                                    <p class="text-muted small">How many times a student can submit this game.</p>
                                 </div>
-                                <div class="form-group col-md-4">
-                                    <label><?php echo $this->lang->line('time_limit_seconds'); ?></label>
+                                <div class="form-group col-md-3">
+                                    <label>Time Limit (Seconds)</label>
                                     <input type="number" min="0" name="time_limit_seconds" class="form-control" value="<?php echo html_escape(isset($old['time_limit_seconds']) ? $old['time_limit_seconds'] : ''); ?>" placeholder="Optional">
-                                    <p class="text-muted small"><?php echo $this->lang->line('field_help_time_limit'); ?> Example: 300 = 5 minutes.</p>
+                                    <p class="text-muted small">Example: 300 = 5 minutes. Leave blank for no timer.</p>
+                                </div>
+
+                                <div class="form-group col-md-4">
+                                    <label>Score Policy</label>
+                                    <select name="score_policy" class="form-control">
+                                        <?php foreach ((array) $score_policies as $value => $label) { ?>
+                                            <option value="<?php echo html_escape($value); ?>" <?php echo $selected_score_policy === $value ? 'selected' : ''; ?>><?php echo html_escape($label); ?></option>
+                                        <?php } ?>
+                                    </select>
+                                    <p class="text-muted small">Controls which attempt becomes the official result in reports and rankings.</p>
                                 </div>
                                 <div class="form-group col-md-4">
                                     <label>Status</label>
@@ -224,16 +263,44 @@ $template_count = count($templates);
                                         <option value="draft" <?php echo (!isset($old['status']) || $old['status'] !== 'published') ? 'selected' : ''; ?>>Save Draft</option>
                                         <option value="published" <?php echo (isset($old['status']) && $old['status'] === 'published') ? 'selected' : ''; ?>>Publish</option>
                                     </select>
+                                    <p class="text-muted small">Published games can appear to assigned students during the availability window.</p>
                                 </div>
+                                <div class="form-group col-md-4">
+                                    <label>Finish Popup</label>
+                                    <select name="submit_popup_mode" class="form-control">
+                                        <option value="show_score" <?php echo $submit_popup_mode === 'show_score' ? 'selected' : ''; ?>>Show score before submit</option>
+                                        <option value="confirm_only" <?php echo $submit_popup_mode === 'confirm_only' ? 'selected' : ''; ?>>Confirmation only</option>
+                                    </select>
+                                    <p class="text-muted small">Choose whether students see their score in the finish popup or only a submit confirmation message.</p>
+                                </div>
+                                <div class="form-group col-md-4">
+                                    <label>Active</label>
+                                    <select name="is_active" class="form-control">
+                                        <option value="1" <?php echo $is_active ? 'selected' : ''; ?>>Yes</option>
+                                        <option value="0" <?php echo !$is_active ? 'selected' : ''; ?>>No</option>
+                                    </select>
+                                    <p class="text-muted small">Inactive games remain hidden even if they are published.</p>
+                                </div>
+
+                                <div class="form-group col-md-12">
+                                    <div class="checkbox">
+                                        <label>
+                                            <input type="checkbox" name="publish_result" value="1" <?php echo $publish_result ? 'checked' : ''; ?>>
+                                            Publish results to students automatically
+                                        </label>
+                                    </div>
+                                    <p class="text-muted small">If disabled, scores are stored for reports and rankings, but student-facing result pages stay unpublished.</p>
+                                </div>
+
                                 <div class="form-group col-md-12">
                                     <label>Instructions</label>
-                                    <textarea name="instructions" class="form-control" rows="3" placeholder="Tell students what to do."><?php echo html_escape(isset($old['instructions']) ? $old['instructions'] : ''); ?></textarea>
-                                    <p class="text-muted small"><?php echo $this->lang->line('field_help_instructions'); ?></p>
+                                    <textarea name="instructions" id="instructions" class="form-control" rows="5" placeholder="Tell students what to do."><?php echo html_escape(isset($old['instructions']) ? $old['instructions'] : ''); ?></textarea>
+                                    <p class="text-muted small">Use the rich editor for formatted guidance, lists, notes, or inline images.</p>
                                 </div>
                                 <div class="form-group col-md-12">
                                     <label>Description</label>
-                                    <textarea name="description" class="form-control" rows="2" placeholder="Optional internal description."><?php echo html_escape(isset($old['description']) ? $old['description'] : ''); ?></textarea>
-                                    <p class="text-muted small">Short summary shown on the game details page and useful for reports.</p>
+                                    <textarea name="description" id="description" class="form-control" rows="4" placeholder="Optional game summary."><?php echo html_escape(isset($old['description']) ? $old['description'] : ''); ?></textarea>
+                                    <p class="text-muted small">A short summary for the Games library, details page, and print/report output.</p>
                                 </div>
                             </div>
                         </div>
@@ -244,12 +311,12 @@ $template_count = count($templates);
                 <div class="col-md-12">
                     <div class="box box-primary">
                         <div class="box-header ptbnull">
-                            <h3 class="box-title titlefix">Step 3: Manage Questions</h3>
+                            <h3 class="box-title titlefix">Step 3: Questions and Student Assignment</h3>
                         </div>
                         <div class="box-body">
                             <p class="text-muted">
-                                After saving the game, you will add multiple questions in the guided question manager.
-                                Students will then play those questions step by step with the countdown timer.
+                                After saving the game, continue to the question manager to build the activity content.
+                                Then open the student assignment page to choose exactly who should see the game, just like Online Exams.
                             </p>
                         </div>
                         <div class="box-footer">
@@ -286,39 +353,23 @@ $template_count = count($templates);
 .template-quick-guide { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px; }
 .template-quick-guide span { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--games-border-color); border-radius: 4px; background: var(--games-card-bg); color: var(--games-body-color); padding: 6px 9px; font-size: 12px; }
 .template-quick-guide i { color: var(--games-primary); }
-.game-template-option { display: block; width: 100%; cursor: pointer; }
-.game-template-option input { position: absolute; opacity: 0; }
-.template-group { margin-bottom: 18px; }
-.template-group-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--games-border-color); margin-bottom: 12px; padding-bottom: 8px; }
-.template-group-title h4 { margin: 0; font-weight: 600; color: var(--games-body-color); }
-.template-group-title span { color: var(--games-muted-color); font-size: 12px; }
-.template-grid { display: flex; flex-wrap: wrap; }
-.template-grid-col { display: flex; }
-.template-card { position: relative; display: flex; flex-direction: column; min-height: 172px; width: 100%; border: 1px solid var(--games-border-color); border-radius: 4px; padding: 14px; margin-bottom: 16px; background: var(--games-card-bg); color: var(--games-body-color); transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease, background-color .15s ease; }
-.template-card:hover { transform: translateY(-1px); border-color: var(--games-primary); box-shadow: var(--games-shadow); }
-.template-card-header { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; padding-right: 28px; }
+.template-preview-card { min-height: 170px; border: 1px solid var(--games-border-color); border-radius: 4px; background: var(--games-card-bg); color: var(--games-body-color); padding: 14px; }
+.template-preview-empty { color: var(--games-muted-color); line-height: 1.5; padding-top: 26px; }
+.template-preview-content p { margin: 0 0 12px; color: var(--games-muted-color); line-height: 1.5; }
+.template-preview-header { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
 .template-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 42px; width: 42px; height: 42px; border-radius: 4px; background: var(--games-primary); color: var(--games-primary-contrast); font-size: 18px; }
-.template-title-wrap { display: block; min-width: 0; }
-.template-card strong { display: block; font-size: 15px; color: var(--games-body-color); margin-bottom: 6px; line-height: 1.3; }
-.template-card small { display: inline-block; color: var(--games-primary); background: var(--games-soft-bg); border: 1px solid var(--games-border-color); border-radius: 4px; padding: 3px 7px; margin-bottom: 2px; font-weight: 600; }
-.template-card em { display: block; color: var(--games-muted-color); font-style: normal; line-height: 1.45; margin-bottom: 12px; flex: 1; }
+.template-preview-titles strong { display: block; font-size: 15px; color: var(--games-body-color); margin-bottom: 6px; line-height: 1.3; }
+.template-preview-titles small { display: inline-block; color: var(--games-primary); background: var(--games-soft-bg); border: 1px solid var(--games-border-color); border-radius: 4px; padding: 3px 7px; margin-bottom: 2px; font-weight: 600; }
 .template-engine { display: inline-flex; align-items: center; gap: 6px; color: var(--games-muted-color); border-top: 1px solid var(--games-border-color); padding-top: 10px; font-size: 12px; text-transform: capitalize; }
 .template-engine i { color: var(--games-primary); }
-.template-selected-mark { position: absolute; top: 10px; right: 10px; display: none; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; background: var(--games-primary); color: var(--games-primary-contrast); }
-.game-template-option input:checked + .template-card { border-color: var(--games-primary); box-shadow: inset 0 0 0 2px var(--games-primary), var(--games-shadow); }
-.game-template-option input:checked + .template-card .template-selected-mark { display: inline-flex; }
-.template-helper { border-top: 1px solid var(--games-border-color); padding-top: 10px; color: var(--games-muted-color); }
-.template-content { display: none; }
 [dir="rtl"] .builder-template-count { border-left: 0; border-right: 1px solid var(--games-border-color); padding-left: 0; padding-right: 16px; }
-[dir="rtl"] .template-card-header { padding-right: 0; padding-left: 28px; }
-[dir="rtl"] .template-selected-mark { right: auto; left: 10px; }
 @media (max-width: 767px) {
     .builder-intro { display: block; }
     .builder-template-count { border-left: 0; border-top: 1px solid var(--games-border-color); margin-top: 12px; padding: 12px 0 0; }
     [dir="rtl"] .builder-template-count { border-right: 0; padding-right: 0; }
     .template-quick-guide { display: block; }
     .template-quick-guide span { display: flex; margin-bottom: 7px; }
-    .template-card { min-height: 0; }
+    .template-preview-card { min-height: 0; }
 }
 </style>
 
@@ -327,20 +378,8 @@ $template_count = count($templates);
     'use strict';
     var classSections = <?php echo json_encode($section_options); ?>;
     var selectedClassSectionId = '<?php echo html_escape($selected_class_section_id); ?>';
-
-    function showEngine(engine) {
-        $('.template-content').hide();
-        if (!engine) {
-            $('.empty-template').show();
-            return;
-        }
-        $('.engine-panel').each(function () {
-            var engines = ($(this).data('engine') || '').split(' ');
-            if ($.inArray(engine, engines) !== -1) {
-                $(this).show();
-            }
-        });
-    }
+    var templateLookup = <?php echo json_encode($template_lookup); ?>;
+    var templateIcons = <?php echo json_encode($template_icons); ?>;
 
     function refreshSections() {
         var classId = $('#game_class_id').val();
@@ -363,14 +402,67 @@ $template_count = count($templates);
         }
     }
 
-    $(document).ready(function () {
-        var initialEngine = '<?php echo html_escape($selected_engine); ?>';
-        showEngine(initialEngine);
-        $('input[name="game_type_id"]').on('change', function () {
-            showEngine($(this).data('engine'));
+    function initEditor(selector) {
+        if (typeof CKEDITOR === 'undefined') {
+            return;
+        }
+
+        if (CKEDITOR.instances[$(selector).attr('id')]) {
+            return;
+        }
+
+        $(selector).ckeditor({
+            allowedContent: true,
+            enterMode: CKEDITOR.ENTER_BR,
+            shiftEnterMode: CKEDITOR.ENTER_P,
+            customConfig: baseurl + '/backend/js/ckeditor_config.js',
+            toolbar: [
+                {name: 'document', items: ['Source', 'Preview', 'Print']},
+                {name: 'clipboard', items: ['Undo', 'Redo']},
+                {name: 'basicstyles', items: ['Bold', 'Italic', 'Underline', 'RemoveFormat']},
+                {name: 'paragraph', items: ['NumberedList', 'BulletedList', '-', 'JustifyLeft', 'JustifyCenter', 'JustifyRight']},
+                {name: 'links', items: ['Link', 'Unlink']},
+                {name: 'colors', items: ['TextColor', 'BGColor']},
+                {name: 'insert', items: ['Image', 'Table']},
+                {name: 'styles', items: ['Format', 'Font', 'FontSize']}
+            ]
         });
+    }
+
+    function refreshTemplatePreview() {
+        var selectedId = $('#game_template_select').val();
+        var template = selectedId && templateLookup[selectedId] ? templateLookup[selectedId] : null;
+        if (!template) {
+            $('#templatePreviewEmpty').removeClass('hidden');
+            $('#templatePreviewContent').addClass('hidden');
+            return;
+        }
+
+        var icon = templateIcons[template.engine_key] || 'fa-gamepad';
+        $('#templatePreviewIcon').html('<i class="fa ' + icon + '"></i>');
+        $('#templatePreviewName').text(template.name || '');
+        $('#templatePreviewCategory').text(template.category || '');
+        $('#templatePreviewUseCase').text(template.use_case || template.description || '');
+        $('#templatePreviewEngine').text(String(template.engine_key || '').replace(/_/g, ' '));
+        $('#templatePreviewEmpty').addClass('hidden');
+        $('#templatePreviewContent').removeClass('hidden');
+    }
+
+    $(document).ready(function () {
         $('#game_class_id').on('change', refreshSections);
         refreshSections();
+        $('#game_template_select').on('change', refreshTemplatePreview);
+        refreshTemplatePreview();
+        CKEDITOR.env.isCompatible = true;
+        initEditor('#instructions');
+        initEditor('#description');
+        $('form').on('submit', function () {
+            for (var instance in CKEDITOR.instances) {
+                if (CKEDITOR.instances.hasOwnProperty(instance)) {
+                    CKEDITOR.instances[instance].updateElement();
+                }
+            }
+        });
     });
 })(jQuery);
 </script>

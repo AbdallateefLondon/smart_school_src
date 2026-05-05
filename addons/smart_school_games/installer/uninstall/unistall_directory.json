@@ -19,6 +19,9 @@
     "application/views/user/games",
     "application/views/user/simulations",
     "application/views/games",
+    "application/views/reports/games.php",
+    "application/views/reports/_game_student_result.php",
+    "application/views/reports/_game_student_result_print.php",
     "application/language/English/app_files/games_lang.php",
     "application/language/Arabic/app_files/games_lang.php"
   ]

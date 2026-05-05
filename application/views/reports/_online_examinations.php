@@ -1,3 +1,10 @@
+<?php
+$games_report_enabled = false;
+if (isset($this->db) && $this->db->table_exists('permission_group')) {
+    $games_group = $this->db->get_where('permission_group', array('short_code' => 'games', 'is_active' => 1))->row_array();
+    $games_report_enabled = !empty($games_group);
+}
+?>
 <div class="row">
     <div class="col-md-12">
         <div class="box box-primary border0 mb0 margesection">
@@ -25,6 +32,11 @@
                     if ($this->rbac->hasPrivilege('online_exams_rank_report', 'can_view')) {
                         ?>
                         <li class="col-lg-4 col-md-4 col-sm-6 <?php echo set_SubSubmenu('Reports/online_examinations/onlineexamrank'); ?>"><a href="<?php echo base_url() ?>report/onlineexamrank"><i class="fa fa-file-text-o"></i> <?php echo $this->lang->line('exams_rank_report'); ?></a></li>
+                            <?php
+                        }
+                    if ($games_report_enabled && $this->rbac->hasPrivilege('game_report', 'can_view')) {
+                        ?>
+                        <li class="col-lg-4 col-md-4 col-sm-6 <?php echo set_SubSubmenu('Reports/online_examinations/games'); ?>"><a href="<?php echo base_url() ?>report/games"><i class="fa fa-gamepad"></i> Games Report</a></li>
                             <?php
                         }
                         ?>

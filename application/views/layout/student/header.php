@@ -34,24 +34,24 @@ $role            = $this->customlib->getUserRole();
 
             // === Apply theme, shadow, and navigation classes to <body> ===
             function applyBodyClasses() {
-                if (!document.body) return;																											   
+                if (!document.body) return;
 
-                const classList = document.body.classList;		
+                const classList = document.body.classList;
 
                 // Remove existing theme and shadow classes
                 classList.remove('light-mode', 'dark', 'sidebar-collapse');
                 [...classList].forEach(cls => {
                     if (cls.startsWith('shadow')) classList.remove(cls);
-                });															
-																			  
+                });
 
-                classList.add(themeClass);												   
-																																 
+
+                classList.add(themeClass);
+
 
                 if (themeShadow) {
                     classList.add(themeShadow);
                 }
-				 
+
 
                 if (themeClassNavigation) {
                     classList.add(themeClassNavigation);
@@ -100,11 +100,11 @@ $role            = $this->customlib->getUserRole();
             applyLayoutAndIcons();
 
         })();
-    </script>	
+    </script>
 		 <?php
     $this->load->view('layout/theme-color');
-    ?>	 
-		
+    ?>
+
         <link href="<?php echo base_url(); ?>uploads/school_content/admin_small_logo/<?php echo $this->setting_model->getAdminsmalllogo();?>" rel="shortcut icon" type="image/x-icon">
         <link rel="stylesheet" href="<?php echo base_url(); ?>backend/bootstrap/css/bootstrap.min.css">
 
@@ -153,12 +153,12 @@ if ($this->customlib->getRTL() != "") {
         <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/flag-icon-css/0.8.2/css/flag-icon.min.css">
         <link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>backend/dist/css/bootstrap-select.min.css">
         <!--print table mobile support-->
-		
-		
+
+
         <!--<link href="<?php echo base_url(); ?>backend/dist/datatables/css/responsive.dataTables.min.css" rel="stylesheet">
         <link href="<?php echo base_url(); ?>backend/dist/datatables/css/rowReorder.dataTables.min.css" rel="stylesheet">-->
-		
-		
+
+
         <script src="<?php echo base_url(); ?>backend/custom/jquery.min.js"></script>
         <script language="javascript" src="<?php echo base_url('backend/custom/jquery-2.2.4.js'); ?>"></script>
         <script src="<?php echo base_url(); ?>backend/dist/js/moment.min.js"></script>
@@ -206,7 +206,7 @@ if ($this->config->item('SSLK') == "") {
 ?>
 <script>
 
-   
+
 </script>
         <div class="wrapper">
             <header class="main-header" id="alert">
@@ -219,11 +219,11 @@ if ($role == 'guest') {
     $function = 'user/user/dashboard';
 }?>
                 <a href="<?php echo base_url(); ?><?php echo $function; ?>" class="logo">
-                
+
                     <span class="logo-mini"><img src=" <?php echo base_url('uploads/school_content/admin_small_logo/'. $this->setting_model->getAdminsmalllogo());?>" alt="<?php echo $this->customlib->getAppName() ?>" /></span>
-                    
-                    <span class="logo-lg"><img src="<?php echo base_url('uploads/school_content/admin_logo/'.$this->setting_model->getAdminlogo());?>" alt="<?php echo $this->customlib->getAppName() ?>" /></span> 
-                    
+
+                    <span class="logo-lg"><img src="<?php echo base_url('uploads/school_content/admin_logo/'.$this->setting_model->getAdminlogo());?>" alt="<?php echo $this->customlib->getAppName() ?>" /></span>
+
                 </a>
                 <nav class="navbar navbar-static-top" role="navigation">
                     <a onclick="collapseSidebar()" href="#" class="sidebar-toggle" data-toggle="offcanvas" role="button">
@@ -317,28 +317,28 @@ $tasklist = $this->customlib->getincompleteTask($userdata["id"]);
                                         <li><a href="<?php echo base_url() ?>user/calendar/"><i class="fa fa-calendar"></i></a></li>
                                         <?php if ($this->module_lib->hasActive('chat') && $this->studentmodule_lib->hasActive('chat')) { ?>
                                         <li><a href="<?php echo base_url() ?>user/chat"><i class="fa fa-comment-o"></i></a></li>
-                                        <?php } ?>										
-										
-<?php 
-	if($sch_setting->student_panel_whatsapp){ 
+                                        <?php } ?>
+
+<?php
+	if($sch_setting->student_panel_whatsapp){
 	$waurl = "https://wa.me/";
-	$mobile = $sch_setting->student_panel_whatsapp_mobile;	
+	$mobile = $sch_setting->student_panel_whatsapp_mobile;
 	$url = $waurl.$mobile;
-	$today = strtotime(date("H:i:s"));	
+	$today = strtotime(date("H:i:s"));
 	$show_hide = 1;
-	
+
 	if($sch_setting->student_panel_whatsapp_from != '' && $sch_setting->student_panel_whatsapp_to != ''){
-		
+
 		$student_panel_whatsapp_from = strtotime($sch_setting->student_panel_whatsapp_from);
 		$student_panel_whatsapp_to = strtotime($sch_setting->student_panel_whatsapp_to);
-		
+
 		if($today>=$student_panel_whatsapp_from && $today<=$student_panel_whatsapp_to){
 			$show_hide = 1;
 		}else{
 			$show_hide = 0;
 		}
 	}
-	
+
 	if($show_hide){
 ?>
 
@@ -357,10 +357,10 @@ $tasklist = $this->customlib->getincompleteTask($userdata["id"]);
     l21.186-23.834c1.766-2.648,2.648-6.179,1.766-8.828l-25.6-57.379C193.324,138.593,190.676,135.945,187.145,135.945"></path>
 </svg></a></li>
 
-<?php } } ?>  
+<?php } } ?>
 
                                     </ul>
-                                </li>    
+                                </li>
 
                                 <?php }
 
@@ -372,48 +372,48 @@ $tasklist = $this->customlib->getincompleteTask($userdata["id"]);
                                 <?php }
 
 
-$student_data = $this->customlib->getLoggedInUserData(); 
+$student_data = $this->customlib->getLoggedInUserData();
 if (!empty($student_data["image"])) {
-    if($student_data['role'] == 'guest'){                    
-        $file = base_url() . "uploads/guest_images/" . $student_data["image"] . img_time();                                    
-    }else{                   
-        $file = base_url() . $student_data["image"] . img_time();               
-    }                
+    if($student_data['role'] == 'guest'){
+        $file = base_url() . "uploads/guest_images/" . $student_data["image"] . img_time();
+    }else{
+        $file = base_url() . $student_data["image"] . img_time();
+    }
 }else{
     if ($student_data['gender'] == 'Female') {
         $file = base_url() . "uploads/student_images/default_female.jpg" . img_time();
     } elseif ($student_data['gender'] == 'Male') {
         $file = base_url() . "uploads/student_images/default_male.jpg" . img_time();
     }else{
-        $file = base_url() . "uploads/student_images/no_image.png";  
-    }                
+        $file = base_url() . "uploads/student_images/no_image.png";
+    }
 }
 ?>
-                                
-<?php  
-	if($sch_setting->student_panel_whatsapp){ 
+
+<?php
+	if($sch_setting->student_panel_whatsapp){
 	$waurl = "https://wa.me/";
-	$mobile = $sch_setting->student_panel_whatsapp_mobile;			
+	$mobile = $sch_setting->student_panel_whatsapp_mobile;
 	$url = $waurl.$mobile;
-	$today = strtotime(date("H:i:s"));	
+	$today = strtotime(date("H:i:s"));
 	$show_hide = 1;
-	
+
 	if($sch_setting->student_panel_whatsapp_from != '' && $sch_setting->student_panel_whatsapp_to != ''){
-		
+
 		$student_panel_whatsapp_from = strtotime($sch_setting->student_panel_whatsapp_from);
 		$student_panel_whatsapp_to = strtotime($sch_setting->student_panel_whatsapp_to);
-	
+
 		if($today>=$student_panel_whatsapp_from && $today<=$student_panel_whatsapp_to){
 			$show_hide = 1;
 		}else{
 			$show_hide = 0;
 		}
 	}
-	
+
 	if($show_hide){
 ?>
 <li class="cal15 whatsapp-icon-bg d-sm-none"><a target="_blank" href="<?php echo $url; ?>" data-placement="bottom" data-toggle="tooltip" title="<?php echo $this->lang->line('whatsapp_link') ?>">
-<svg height="18px" width="18px" version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" 
+<svg height="18px" width="18px" version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      viewBox="0 0 512 512" xml:space="preserve">
 <path style="fill:#fff;" d="M0,512l35.31-128C12.359,344.276,0,300.138,0,254.234C0,114.759,114.759,0,255.117,0
     S512,114.759,512,254.234S395.476,512,255.117,512c-44.138,0-86.51-14.124-124.469-35.31L0,512z"/>
@@ -426,10 +426,10 @@ if (!empty($student_data["image"])) {
     c0.883-3.531-0.883-7.945-4.414-9.71l-55.614-25.6c-3.531-1.766-7.945-0.883-10.593,2.648l-22.069,28.248
     c-1.766,1.766-4.414,2.648-7.062,1.766c-15.007-5.297-65.324-26.483-92.69-79.448c-0.883-2.648-0.883-5.297,0.883-7.062
     l21.186-23.834c1.766-2.648,2.648-6.179,1.766-8.828l-25.6-57.379C193.324,138.593,190.676,135.945,187.145,135.945"/>
-</svg></a></li> 
+</svg></a></li>
 
-<?php } } ?> 
-   
+<?php } } ?>
+
                                     <li class="dropdown user-menu">
                                         <a class="dropdown-toggle" style="padding: 15px 13px;" data-toggle="dropdown" href="#" aria-expanded="false">
                                             <?php if ($sch_setting->student_photo) {
@@ -479,7 +479,7 @@ if ($this->module_lib->hasModule('google_authenticator') && $this->module_lib->h
 
                                                     </div>
                                                     <div class="divider"></div>
-                                                    
+
                                                     <div class="sspass">
                                                          <!-- <a href="<?php //echo base_url(); ?>user/user/profile" data-toggle="tooltip" title="" data-original-title=""><i class="fa fa-user"></i><?php //echo $this->lang->line('my_profile'); ?></a> -->
                                                           <?php
@@ -487,9 +487,9 @@ if ($this->module_lib->hasModule('google_authenticator') && $this->module_lib->h
                                                         if($getfrontcmssetting->is_active_front_cms){  ?>
                                                         <a style="" href="<?php echo base_url(); ?>" target="_blank" class="forgot"><i class="fa fa-empire"></i><?php echo $this->lang->line('front_site'); ?></a>
                                                         <?php } ?>
-                                                        
-                                                    
-                                                       
+
+
+
                                                         <a href="<?php echo base_url(); ?>site/logout"><i class="fa fa-sign-out fa-fw"></i><?php echo $this->lang->line('logout'); ?></a>
                                                     </div>
                                                 </div><!--./sstopuser--></li>
@@ -609,24 +609,24 @@ if ($role == 'student' || $role == 'parent') {
                         <?php if ($this->module_lib->hasActive('student_attendance') && $this->studentmodule_lib->hasActive('attendance')) {?>
                             <li class="treeview <?php echo set_Topmenu('Attendence'); ?>"><a href="<?php echo base_url(); ?>user/attendence"><i class="fa fa-calendar-check-o ftlayer"></i> <span><?php echo $this->lang->line('attendance'); ?></span></a></li>
                         <?php }?>
-                        
-                        <?php  
-                        if ($this->module_lib->hasModule('cbseexam') && $this->module_lib->hasActive('cbseexam') && $this->studentmodule_lib->hasActive('cbseexam')   ) { ?>	
-							
+
+                        <?php
+                        if ($this->module_lib->hasModule('cbseexam') && $this->module_lib->hasActive('cbseexam') && $this->studentmodule_lib->hasActive('cbseexam')   ) { ?>
+
 							<li class="treeview <?php echo set_Topmenu('cbse_exam'); ?>">
                                 <a href="#">
                                     <i class="fa fa-wpforms"></i> <span><?php echo $this->lang->line('cbse_exam'); ?></span> <i class="icon-chevron-left pull-right"></i>
-                                </a> 
+                                </a>
                                 <ul class="treeview-menu">
                                     <li class="<?php echo set_Submenu('user/cbse/cbse_exam_result'); ?>"><a href="<?php echo site_url('user/cbse/exam/result'); ?>"><i class=" icon-circle-small"></i> <?php echo $this->lang->line('exam_result'); ?></a></li>
-									
+
                                     <li class="<?php echo set_Submenu('user/cbse/cbse_exam_timetable'); ?>"><a href="<?php echo site_url('user/cbse/exam/timetable'); ?>"><i class="fa icon-circle-small"></i> <?php echo $this->lang->line('exam_schedule'); ?></a></li>
-                                     
+
                                 </ul>
                             </li>
 
                         <?php  }  ?>
-                        
+
                         <?php if ($this->module_lib->hasActive('examination') && $this->studentmodule_lib->hasActive('examinations')) {?>
                         <li class="treeview <?php echo set_Topmenu('Examinations'); ?>">
                                 <a href="#">

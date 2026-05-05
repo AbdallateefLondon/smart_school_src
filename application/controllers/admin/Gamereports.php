@@ -16,18 +16,7 @@ class Gamereports extends Admin_Controller
     public function index()
     {
         $this->guard('game_report', 'can_view');
-        $this->session->set_userdata('sub_menu', 'admin/gamereports');
-
-        $options = $this->games_model->getReportFilterOptions();
-        $data = array(
-            'title'          => 'Game Reports',
-            'class_sections' => $options['class_sections'],
-            'game_types'     => $options['game_types'],
-        );
-
-        $this->load->view('layout/header', $data);
-        $this->load->view('admin/games/reports', $data);
-        $this->load->view('layout/footer', $data);
+        redirect('report/games');
     }
 
     public function games()

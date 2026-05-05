@@ -49,6 +49,11 @@ class Games extends Student_Controller
             'game'          => $game,
             'level_summary' => $this->games_model->getStudentLevelSummary($current_class),
         );
+        if (!empty($game['featured_challenge'])) {
+            $data['access_state'] = !empty($game['featured_access_state']) ? $game['featured_access_state'] : $this->games_model->getStudentChallengeAccessState($game['featured_challenge']['id'], $current_class['student_session_id']);
+        } else {
+            $data['access_state'] = array('allowed' => false, 'status' => 'inactive', 'message' => 'No published challenge is available for this game.');
+        }
         $this->session->set_userdata('top_menu', 'Games');
         $this->session->set_userdata('sub_menu', 'user/games');
         $this->load->view('layout/student/header', $data);
@@ -80,21 +85,39 @@ class Games extends Student_Controller
     {
         $this->guard('play_games');
         $current_class = $this->currentClass();
-        if (!$this->games_model->studentCanAccessChallenge($challenge_id, $current_class['student_session_id'])) {
+        $access_state = $this->games_model->getStudentChallengeAccessState($challenge_id, $current_class['student_session_id']);
+        if (empty($access_state['allowed'])) {
+            $challenge = $this->games_model->getChallenge($challenge_id);
+            $message = !empty($access_state['message']) ? $access_state['message'] : 'You cannot access this game right now.';
+            $this->session->set_flashdata('msg', '<div class="alert alert-warning text-left">' . html_escape($message) . '</div>');
+            if (!empty($challenge['game_id'])) {
+                redirect('user/games/view/' . $challenge['game_id']);
+                return;
+            }
             redirect('user/user/unauthorized');
         }
 
         $challenge = $this->games_model->getChallenge($challenge_id);
+        $attempt = $this->games_model->beginAttempt($challenge_id, $current_class['student_session_id'], array(
+            'ip_address' => $this->input->ip_address(),
+            'user_agent' => $this->input->user_agent(),
+        ));
+        if (empty($attempt)) {
+            $this->session->set_flashdata('msg', '<div class="alert alert-warning text-left">Could not start the game attempt.</div>');
+            redirect('user/games/view/' . $challenge['game_id']);
+            return;
+        }
         $rules     = !empty($challenge['rules_json']) ? json_decode($challenge['rules_json'], true) : array();
         $questions = $this->games_model->listQuestions($challenge['game_id'], true);
-        $timer_key = 'game_started_' . (int) $challenge_id;
-        if (!$this->session->has_userdata($timer_key)) {
-            $this->session->set_userdata($timer_key, date('Y-m-d H:i:s'));
-        }
-        $started_at = $this->session->userdata($timer_key);
+        $started_at = !empty($attempt['started_at']) ? $attempt['started_at'] : date('Y-m-d H:i:s');
+        $elapsed_seconds = max(0, strtotime(date('Y-m-d H:i:s')) - strtotime($started_at));
         $remaining_seconds = !empty($challenge['time_limit_seconds'])
-            ? max(0, (int) $challenge['time_limit_seconds'] - max(0, time() - strtotime($started_at)))
+            ? max(0, (int) $challenge['time_limit_seconds'] - $elapsed_seconds)
             : 0;
+        if (!empty($challenge['end_at'])) {
+            $window_remaining = max(0, strtotime($challenge['end_at']) - strtotime(date('Y-m-d H:i:s')));
+            $remaining_seconds = $remaining_seconds > 0 ? min($remaining_seconds, $window_remaining) : $window_remaining;
+        }
         $filters   = array(
             'session_id' => $this->games_model->getCurrentClassSessionId($current_class),
             'game_id'    => $challenge['game_id'],
@@ -107,6 +130,7 @@ class Games extends Student_Controller
             'challenge'     => $challenge,
             'rules'         => is_array($rules) ? $rules : array(),
             'questions'     => $questions,
+            'attempt'       => $attempt,
             'scores'        => $this->games_model->getStudentChallengeScores($current_class, $challenge_id),
             'leaderboard'   => $this->games_model->getLeaderboard($filters),
             'level_summary' => $this->games_model->getStudentLevelSummary($current_class),
@@ -138,12 +162,11 @@ class Games extends Student_Controller
         }
 
         $attempt_id = $this->games_model->submitAttempt($challenge_id, $current_class['student_session_id'], $raw_result, array(
-            'started_at'        => $this->session->userdata('game_started_' . (int) $challenge_id),
+            'attempt_id'       => (int) $this->input->post('attempt_id'),
             'duration_seconds' => $this->input->post('duration_seconds'),
             'ip_address'       => $this->input->ip_address(),
             'user_agent'       => $this->input->user_agent(),
         ));
-        $this->session->unset_userdata('game_started_' . (int) $challenge_id);
 
         if ($this->input->is_ajax_request()) {
             $this->json(array('status' => $attempt_id ? 1 : 0, 'attempt_id' => $attempt_id));
@@ -153,7 +176,7 @@ class Games extends Student_Controller
         $class   = $attempt_id ? 'alert-success' : 'alert-danger';
         $message = $attempt_id ? 'Challenge submitted successfully.' : 'Could not submit challenge.';
         $this->session->set_flashdata('msg', '<div class="alert ' . $class . ' text-left">' . $message . '</div>');
-        redirect('user/games/play/' . $challenge_id);
+        redirect('user/games');
     }
 
     public function scores()

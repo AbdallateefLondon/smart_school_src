@@ -17,7 +17,7 @@ $render_game_cell = function ($record, $column_key) {
         $percent = isset($record['progress_percent']) ? (int) $record['progress_percent'] : 0;
         $label   = isset($record['progress_label']) ? $record['progress_label'] : '';
         $next    = isset($record['points_to_next']) ? (float) $record['points_to_next'] : 0;
-        $text    = empty($record['next_level']) ? 'Level 10 reached' : $label . ' - ' . $percent . '% (' . $next . ' pts left)';
+        $text    = empty($record['next_level']) ? $label : $label . ' - ' . $percent . '% (' . $next . ' pts left)';
         return '<div class="progress progress-xs"><div class="progress-bar progress-bar-primary" style="width:' . $percent . '%"></div></div><span class="small text-muted">' . html_escape($text) . '</span>';
     }
 
@@ -51,7 +51,7 @@ $render_game_cell = function ($record, $column_key) {
                                         <div class="progress-bar progress-bar-primary" style="width:<?php echo (int) $level_summary['progress_percent']; ?>%"></div>
                                     </div>
                                     <span class="small text-muted">
-                                        <?php echo empty($level_summary['next_level']) ? 'Level 10 reached' : html_escape($level_summary['progress_label'] . ' - ' . $level_summary['progress_percent'] . '% to next level'); ?>
+                                        <?php echo empty($level_summary['next_level']) ? html_escape($level_summary['progress_label']) : html_escape($level_summary['progress_label'] . ' - ' . $level_summary['progress_percent'] . '% to ' . $level_summary['next_rank_title']); ?>
                                     </span>
                                 </div>
                             </div>

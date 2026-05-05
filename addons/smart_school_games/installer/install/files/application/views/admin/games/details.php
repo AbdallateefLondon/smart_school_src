@@ -5,6 +5,10 @@ $game_image = !empty($game['image']) ? $game['image'] : 'backend/images/default.
 if (!preg_match('/^https?:\/\//i', $game_image)) {
     $game_image = base_url($game_image);
 }
+$report_url = site_url('report/games?game_id=' . (int) $game['id'] . '&game_type_id=' . (int) $game['game_type_id']);
+if (!empty($class_sections)) {
+    $report_url .= '&class_id=' . (int) $class_sections[0]['class_id'] . '&section_id=' . (int) $class_sections[0]['section_id'];
+}
 ?>
 <div class="content-wrapper games-theme">
 <?php $this->load->view('games/theme_css'); ?>
@@ -22,7 +26,11 @@ if (!preg_match('/^https?:\/\//i', $game_image)) {
                             <a href="<?php echo site_url('admin/games'); ?>" class="btn btn-default btn-sm">Back</a>
                             <?php if (!empty($can_edit)) { ?>
                                 <a href="<?php echo site_url('admin/games/edit/' . (int) $game['id']); ?>" class="btn btn-primary btn-sm"><i class="fa fa-pencil"></i> Edit</a>
+                                <?php if (!empty($can_assign)) { ?>
+                                    <a href="<?php echo site_url('admin/games/assign/' . (int) $game['id']); ?>" class="btn btn-primary btn-sm"><i class="fa fa-tag"></i> Assign Students</a>
+                                <?php } ?>
                                 <a href="<?php echo site_url('admin/games/questions/' . (int) $game['id']); ?>" class="btn btn-info btn-sm"><i class="fa fa-question-circle"></i> Manage Questions</a>
+                                <a href="<?php echo $report_url; ?>" class="btn btn-primary btn-sm"><i class="fa fa-bar-chart"></i> Reports</a>
                             <?php } ?>
                             <?php if (!empty($can_delete)) { ?>
                                 <form method="post" action="<?php echo site_url('admin/games/delete/' . (int) $game['id']); ?>" class="inline-delete-form" onsubmit="return confirm('Delete this game?');">
@@ -43,8 +51,8 @@ if (!preg_match('/^https?:\/\//i', $game_image)) {
                                         <tr><th>Active</th><td><span class="label <?php echo $active_class; ?>"><?php echo (int) $game['is_active'] === 1 ? 'Active' : 'Inactive'; ?></span></td></tr>
                                         <tr><th>Start Date</th><td><?php echo html_escape($game['start_date']); ?></td></tr>
                                         <tr><th>End Date</th><td><?php echo html_escape($game['end_date']); ?></td></tr>
-                                        <tr><th>Instructions</th><td><?php echo nl2br(html_escape($game['instructions'])); ?></td></tr>
-                                        <tr><th>Description</th><td><?php echo nl2br(html_escape($game['description'])); ?></td></tr>
+                                        <tr><th>Instructions</th><td><?php echo !empty($game['instructions']) ? $game['instructions'] : '<span class="text-muted">No instructions added.</span>'; ?></td></tr>
+                                        <tr><th>Description</th><td><?php echo !empty($game['description']) ? $game['description'] : '<span class="text-muted">No description added.</span>'; ?></td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -147,28 +155,6 @@ if (!preg_match('/^https?:\/\//i', $game_image)) {
                         <?php if (empty($questions)) { ?>
                             <p class="text-muted">No questions have been added yet.</p>
                         <?php } ?>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-12">
-                <div class="box box-primary">
-                    <div class="box-header ptbnull"><h3 class="box-title titlefix">Recent Achievements</h3></div>
-                    <div class="box-body table-responsive">
-                        <table class="table table-striped table-bordered">
-                            <thead><tr><th>Student</th><th>Title</th><th>Type</th><th>Points</th><th>Awarded</th></tr></thead>
-                            <tbody>
-                                <?php foreach ($achievements as $achievement) { ?>
-                                    <tr>
-                                        <td><?php echo html_escape(trim($achievement['firstname'] . ' ' . $achievement['middlename'] . ' ' . $achievement['lastname'])); ?></td>
-                                        <td><?php echo html_escape($achievement['title']); ?></td>
-                                        <td><?php echo html_escape($achievement['achievement_type']); ?></td>
-                                        <td><?php echo html_escape($achievement['points']); ?></td>
-                                        <td><?php echo html_escape($achievement['awarded_at']); ?></td>
-                                    </tr>
-                                <?php } ?>
-                            </tbody>
-                        </table>
                     </div>
                 </div>
             </div>

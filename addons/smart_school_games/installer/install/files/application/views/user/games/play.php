@@ -1,5 +1,4 @@
 <?php
-$level_class = !empty($level_summary['level_tier']) && $level_summary['level_tier'] === 'advanced' ? 'label-success' : ((!empty($level_summary['level_tier']) && $level_summary['level_tier'] === 'intermediate') ? 'label-info' : 'label-default');
 $timer_seconds = isset($remaining_seconds) ? (int) $remaining_seconds : (!empty($challenge['time_limit_seconds']) ? (int) $challenge['time_limit_seconds'] : 0);
 $asset_url = function ($path) {
     $path = trim((string) $path);
@@ -14,6 +13,23 @@ $looks_like_image = function ($path) {
 $decode_interaction = function ($question) {
     $decoded = !empty($question['interaction_json']) ? json_decode($question['interaction_json'], true) : array();
     return is_array($decoded) ? $decoded : array();
+};
+$challenge_score_settings = !empty($challenge['score_policy_json']) ? json_decode($challenge['score_policy_json'], true) : array();
+$submit_popup_mode = !empty($challenge_score_settings['submit_popup_mode']) ? $challenge_score_settings['submit_popup_mode'] : 'show_score';
+$choice_answers_from_question = function ($question, $interaction) {
+    if (!empty($interaction['correct']) && is_array($interaction['correct'])) {
+        return array_values(array_unique(array_filter(array_map('strtoupper', $interaction['correct']))));
+    }
+
+    if (!empty($question['correct_json'])) {
+        $decoded = json_decode($question['correct_json'], true);
+        if (!empty($decoded['correct']) && is_array($decoded['correct'])) {
+            return array_values(array_unique(array_filter(array_map('strtoupper', $decoded['correct']))));
+        }
+    }
+
+    $parts = preg_split('/[\|,\n]+/', strtoupper((string) $question['correct_answer']));
+    return array_values(array_filter(array_map('trim', $parts)));
 };
 $order_items_from_legacy = function ($question_type, $correct_answer) {
     $correct_answer = trim((string) $correct_answer);
@@ -38,7 +54,7 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
     <section class="content">
         <?php echo $this->session->flashdata('msg'); ?>
         <div class="row">
-            <div class="col-md-8">
+            <div class="col-md-12">
                 <div class="box box-primary">
                     <div class="box-header ptbnull">
                         <h3 class="box-title titlefix"><i class="fa fa-play"></i> <?php echo html_escape($challenge['title']); ?></h3>
@@ -57,6 +73,7 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
                                 <?php } ?>
                             </div>
                             <form method="post" action="<?php echo site_url('user/games/submit/' . (int) $challenge['id']); ?>" id="gamePlayForm">
+                                <input type="hidden" name="attempt_id" id="attemptId" value="<?php echo !empty($attempt['id']) ? (int) $attempt['id'] : 0; ?>">
                                 <input type="hidden" name="raw_result" id="rawResult">
                                 <input type="hidden" name="duration_seconds" id="durationSeconds">
 
@@ -78,15 +95,17 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
                                             <?php } ?>
 
                                             <?php if ($type === 'mcq' || $type === 'image_choice') { ?>
+                                                <?php $expected_choices = $choice_answers_from_question($question, $interaction); ?>
                                                 <?php foreach (array('A' => array('option_a', 'option_image_a'), 'B' => array('option_b', 'option_image_b'), 'C' => array('option_c', 'option_image_c'), 'D' => array('option_d', 'option_image_d')) as $key => $fields) { ?>
                                                     <?php if (!empty($question[$fields[0]]) || !empty($question[$fields[1]])) { ?>
                                                         <label class="answer-option image-choice-option">
-                                                            <input type="radio" name="answer_<?php echo $question_id; ?>" value="<?php echo $key; ?>">
+                                                            <input type="checkbox" name="answer_<?php echo $question_id; ?>[]" value="<?php echo $key; ?>">
                                                             <?php if (!empty($question[$fields[1]])) { ?><img src="<?php echo html_escape($asset_url($question[$fields[1]])); ?>" alt=""><?php } ?>
                                                             <span><?php echo html_escape($key . '. ' . $question[$fields[0]]); ?></span>
                                                         </label>
                                                     <?php } ?>
                                                 <?php } ?>
+                                                <p class="text-muted">Select all correct answers.</p>
                                             <?php } elseif ($type === 'true_false') { ?>
                                                 <label class="answer-option"><input type="radio" name="answer_<?php echo $question_id; ?>" value="true"> True</label>
                                                 <label class="answer-option"><input type="radio" name="answer_<?php echo $question_id; ?>" value="false"> False</label>
@@ -151,19 +170,64 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
                                                     </div>
                                                 </div>
                                             <?php } elseif ($type === 'flashcard') { ?>
-                                                <div class="flashcard" data-question="<?php echo $question_id; ?>">
-                                                    <div class="flashcard-inner">
-                                                        <div class="flashcard-face flashcard-front">
-                                                            <strong>Front</strong>
-                                                            <p><?php echo nl2br(html_escape($question['question_text'])); ?></p>
-                                                        </div>
-                                                        <div class="flashcard-face flashcard-back">
-                                                            <strong>Back</strong>
-                                                            <p><?php echo nl2br(html_escape(!empty($interaction['back']) ? $interaction['back'] : $question['correct_answer'])); ?></p>
-                                                        </div>
-                                                    </div>
+                                                <?php
+                                                $flashcard_pairs = !empty($interaction['pairs']) && is_array($interaction['pairs']) ? $interaction['pairs'] : array();
+                                                if (empty($flashcard_pairs) && !empty($question['correct_json'])) {
+                                                    $decoded_pairs = json_decode($question['correct_json'], true);
+                                                    $flashcard_pairs = !empty($decoded_pairs['pairs']) && is_array($decoded_pairs['pairs']) ? $decoded_pairs['pairs'] : array();
+                                                }
+                                                if (empty($flashcard_pairs) && !empty($question['correct_answer'])) {
+                                                    $flashcard_pairs[] = array(
+                                                        'left' => $question['question_text'],
+                                                        'right' => $question['correct_answer'],
+                                                        'right_media' => '',
+                                                    );
+                                                }
+                                                $memory_cards = array();
+                                                foreach ($flashcard_pairs as $pair_index => $pair) {
+                                                    $pair_id = 'pair_' . $question_id . '_' . $pair_index;
+                                                    $memory_cards[] = array(
+                                                        'pair_id' => $pair_id,
+                                                        'side'    => 'left',
+                                                        'text'    => isset($pair['left']) ? $pair['left'] : '',
+                                                        'image'   => '',
+                                                    );
+                                                    $memory_cards[] = array(
+                                                        'pair_id' => $pair_id,
+                                                        'side'    => 'right',
+                                                        'text'    => isset($pair['right']) ? $pair['right'] : '',
+                                                        'image'   => isset($pair['right_media']) ? $pair['right_media'] : '',
+                                                    );
+                                                }
+                                                if (!empty($memory_cards)) {
+                                                    shuffle($memory_cards);
+                                                }
+                                                $preview_seconds = !empty($interaction['preview_seconds']) ? (int) $interaction['preview_seconds'] : 3;
+                                                ?>
+                                                <div class="memory-intro text-muted">
+                                                    Memorize the open cards, then match the related pairs. Correct matches stay open.
                                                 </div>
-                                                <button type="button" class="btn btn-primary btn-sm flashcard-complete" data-question="<?php echo $question_id; ?>">I studied this card</button>
+                                                <div class="memory-controls">
+                                                    <button type="button" class="btn btn-primary btn-sm reveal-memory-cards" data-question="<?php echo $question_id; ?>">
+                                                        <i class="fa fa-eye"></i> Reveal Cards
+                                                    </button>
+                                                </div>
+                                                <div class="memory-board" data-question="<?php echo $question_id; ?>" data-preview-seconds="<?php echo max(1, $preview_seconds); ?>" data-total-pairs="<?php echo count($flashcard_pairs); ?>">
+                                                    <?php foreach ($memory_cards as $card_index => $card) { ?>
+                                                        <button type="button" class="memory-card" data-pair="<?php echo html_escape($card['pair_id']); ?>" data-card-index="<?php echo $card_index; ?>">
+                                                            <span class="memory-card-face memory-card-back">?</span>
+                                                            <span class="memory-card-face memory-card-front">
+                                                                <?php if (!empty($card['image'])) { ?>
+                                                                    <img src="<?php echo html_escape($asset_url($card['image'])); ?>" alt="">
+                                                                <?php } ?>
+                                                                <?php if (!empty($card['text'])) { ?>
+                                                                    <span><?php echo html_escape($card['text']); ?></span>
+                                                                <?php } ?>
+                                                            </span>
+                                                        </button>
+                                                    <?php } ?>
+                                                </div>
+                                                <div class="memory-status text-muted" data-question="<?php echo $question_id; ?>">Previewing cards...</div>
                                             <?php } ?>
                                         </div>
                                     </div>
@@ -190,57 +254,6 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
                         <?php } ?>
                     </div>
                 </div>
-
-                <div class="box box-primary">
-                    <div class="box-header ptbnull"><h3 class="box-title titlefix">My Scores</h3></div>
-                    <div class="box-body table-responsive">
-                        <table class="table table-striped table-bordered">
-                            <thead><tr><th>Score</th><th>Points</th><th>Percentage</th><th>Status</th><th>Date</th></tr></thead>
-                            <tbody>
-                                <?php foreach ($scores as $score) { ?>
-                                    <tr>
-                                        <td><?php echo html_escape($score['score']); ?></td>
-                                        <td><?php echo html_escape($score['points']); ?></td>
-                                        <td><?php echo html_escape($score['percentage']); ?></td>
-                                        <td><?php echo html_escape($score['result_status']); ?></td>
-                                        <td><?php echo html_escape($score['created_at']); ?></td>
-                                    </tr>
-                                <?php } ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="box box-primary">
-                    <div class="box-header ptbnull"><h3 class="box-title titlefix">My Progress</h3></div>
-                    <div class="box-body">
-                        <p><span class="label <?php echo $level_class; ?>"><?php echo html_escape($level_summary['level_label']); ?></span></p>
-                        <p>Total Points: <strong><?php echo html_escape($level_summary['total_points']); ?></strong></p>
-                        <p>Class Rank: <strong><?php echo !empty($level_summary['class_rank']) ? html_escape($level_summary['class_rank'] . ' / ' . $level_summary['class_size']) : 'N/A'; ?></strong></p>
-                        <div class="progress progress-xs"><div class="progress-bar progress-bar-primary" style="width:<?php echo (int) $level_summary['progress_percent']; ?>%"></div></div>
-                    </div>
-                </div>
-
-                <div class="box box-primary">
-                    <div class="box-header ptbnull"><h3 class="box-title titlefix">Leaderboard</h3></div>
-                    <div class="box-body table-responsive">
-                        <table class="table table-striped table-bordered">
-                            <thead><tr><th>Rank</th><th>Student</th><th>Points</th><th>Level</th></tr></thead>
-                            <tbody>
-                                <?php foreach ($leaderboard as $row) { ?>
-                                    <tr>
-                                        <td><?php echo html_escape($row['rank_position']); ?></td>
-                                        <td><?php echo html_escape($row['student_name']); ?></td>
-                                        <td><?php echo html_escape($row['points']); ?></td>
-                                        <td><?php echo html_escape($row['level_label']); ?></td>
-                                    </tr>
-                                <?php } ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
             </div>
         </div>
     </section>
@@ -264,12 +277,28 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
 .drop-placeholder { color: var(--games-muted-color); }
 .match-row { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; align-items: center; margin-bottom: 8px; }
 .match-left { border: 1px solid var(--games-border-color); border-radius: 4px; padding: 9px; background: var(--games-card-bg); color: var(--games-body-color); }
-.flashcard { height: 220px; perspective: 900px; margin-bottom: 12px; cursor: pointer; }
-.flashcard-inner { position: relative; width: 100%; height: 100%; transition: transform .4s; transform-style: preserve-3d; }
-.flashcard.flipped .flashcard-inner { transform: rotateY(180deg); }
-.flashcard-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border: 1px solid var(--games-border-color); border-radius: 4px; padding: 20px; background: var(--games-card-bg); color: var(--games-body-color); overflow: auto; }
-.flashcard-back { transform: rotateY(180deg); background: var(--games-soft-bg); }
-.flashcard-complete.completed { background-color: var(--games-success); border-color: var(--games-success); }
+.memory-intro { margin-bottom: 8px; }
+.memory-controls { margin-bottom: 10px; }
+.memory-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.memory-card { position: relative; min-height: 140px; border: 1px solid var(--games-border-color); border-radius: 6px; background: transparent; color: var(--games-body-color); padding: 0; overflow: hidden; transform-style: preserve-3d; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.memory-card.previewing,
+.memory-card.revealed,
+.memory-card.matched { box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+.memory-card:not(.revealed):not(.previewing):not(.matched) .memory-card-front { opacity: 0; pointer-events: none; }
+.memory-card:not(.revealed):not(.previewing):not(.matched) .memory-card-back { opacity: 1; }
+.memory-card.previewing .memory-card-front,
+.memory-card.revealed .memory-card-front,
+.memory-card.matched .memory-card-front { opacity: 1; }
+.memory-card.previewing .memory-card-back,
+.memory-card.revealed .memory-card-back,
+.memory-card.matched .memory-card-back { opacity: 0; }
+.memory-card.matched { border-color: var(--games-success); }
+.memory-card.matched .memory-card-front { background: rgba(92, 184, 92, 0.12); }
+.memory-card-face { display: flex; align-items: center; justify-content: center; text-align: center; padding: 14px; min-height: 140px; transition: opacity .2s ease; }
+.memory-card-front { flex-direction: column; gap: 8px; background: var(--games-card-bg); color: var(--games-body-color); }
+.memory-card-front img { max-width: 88px; max-height: 72px; object-fit: cover; border-radius: 4px; border: 1px solid var(--games-border-color); }
+.memory-card-back { position: absolute; inset: 0; background: var(--games-soft-bg); color: var(--games-muted-color); font-size: 30px; font-weight: 700; }
+.memory-status { min-height: 20px; font-weight: 500; }
 .game-nav { margin-top: 12px; }
 @media (max-width: 767px) {
     .match-row { grid-template-columns: 1fr; }
@@ -280,6 +309,7 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
     'use strict';
     var questions = <?php echo json_encode($questions); ?>;
     var timerSeconds = <?php echo (int) $timer_seconds; ?>;
+    var submitPopupMode = '<?php echo html_escape($submit_popup_mode); ?>';
     var currentIndex = 0;
     var startedAt = new Date().getTime();
     var submitting = false;
@@ -355,7 +385,11 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
         $.each(questions, function (_, question) {
             var id = question.id;
             var type = question.question_type;
-            if (type === 'mcq' || type === 'image_choice' || type === 'true_false') {
+            if (type === 'mcq' || type === 'image_choice') {
+                answers[id] = $('input[name="answer_' + id + '[]"]:checked').map(function () {
+                    return $(this).val();
+                }).get();
+            } else if (type === 'true_false') {
                 answers[id] = $('input[name="answer_' + id + '"]:checked').val() || '';
             } else if (type === 'matching') {
                 answers[id] = [];
@@ -370,7 +404,19 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
                     answers[id].push($(this).data('value'));
                 });
             } else if (type === 'flashcard') {
-                answers[id] = {completed: $('.flashcard-complete[data-question="' + id + '"]').hasClass('completed')};
+                var matchedPairs = [];
+                $('.memory-board[data-question="' + id + '"] .memory-card.matched').each(function () {
+                    var pairId = String($(this).data('pair') || '');
+                    if (pairId && $.inArray(pairId, matchedPairs) === -1) {
+                        matchedPairs.push(pairId);
+                    }
+                });
+                answers[id] = {
+                    completed: $('.memory-board[data-question="' + id + '"]').find('.memory-card').length > 0 && $('.memory-board[data-question="' + id + '"] .memory-card:not(.matched)').length === 0,
+                    matched_pairs: matchedPairs,
+                    matched_count: matchedPairs.length,
+                    total_pairs: parseInt($('.memory-board[data-question="' + id + '"]').data('total-pairs'), 10) || 0
+                };
             } else {
                 answers[id] = $('[name="answer_' + id + '"]').val() || '';
             }
@@ -391,7 +437,10 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
     function isCorrect(question, answer) {
         var type = question.question_type;
         var config = interaction(question);
-        if (type === 'mcq' || type === 'image_choice' || type === 'true_false') {
+        if (type === 'mcq' || type === 'image_choice') {
+            return JSON.stringify(normalizeChoiceAnswers(answer)) === JSON.stringify(normalizeChoiceAnswers(config.correct || extractCorrectChoices(question.correct_answer)));
+        }
+        if (type === 'true_false') {
             return normalize(answer) === normalize(question.correct_answer);
         }
         if (type === 'fill_blank' || type === 'fill_blank_drag') {
@@ -404,9 +453,28 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
             return JSON.stringify(normalizePairs(answer)) === JSON.stringify(normalizePairs(config.pairs || []));
         }
         if (type === 'flashcard') {
-            return !!(answer && answer.completed);
+            return !!(answer && answer.completed && parseInt(answer.matched_count || 0, 10) >= parseInt(answer.total_pairs || 0, 10));
         }
         return false;
+    }
+
+    function normalizeChoiceAnswers(items) {
+        var out = [];
+        $.each($.isArray(items) ? items : [items], function (_, item) {
+            var value = $.trim(String(item || '')).toUpperCase();
+            if (value) {
+                out.push(value);
+            }
+        });
+        out = $.grep(out, function (value, index) {
+            return $.inArray(value, out) === index;
+        });
+        out.sort();
+        return out;
+    }
+
+    function extractCorrectChoices(correctAnswer) {
+        return String(correctAnswer || '').split(/[\|,\n]+/);
     }
 
     function normalizeList(items) {
@@ -447,17 +515,60 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
         var answers = collectAnswers();
         var duration = Math.max(1, Math.round((new Date().getTime() - startedAt) / 1000));
         var correct = calculatePreview(answers);
+        var answeredCount = 0;
+        $.each(questions, function (_, question) {
+            if (wasAnswered(question, answers[question.id])) {
+                answeredCount++;
+            }
+        });
+        var unansweredCount = Math.max(0, questions.length - answeredCount);
         $('#durationSeconds').val(duration);
         $('#rawResult').val(JSON.stringify({answers: answers, correct: correct, total: questions.length, duration_seconds: duration}));
         if (showModal) {
-            $('#resultSummary').html(
-                '<p><strong>Score:</strong> ' + correct + ' / ' + questions.length + '</p>' +
-                '<p><strong>Correct Interactions:</strong> ' + correct + '</p>' +
-                '<p><strong>Total Interactions:</strong> ' + questions.length + '</p>' +
-                '<p><strong>Time Taken:</strong> ' + duration + ' seconds</p>'
-            );
+            if (submitPopupMode === 'confirm_only') {
+                $('#resultSummary').html(
+                    '<p>Are you sure you want to submit your answers now?</p>' +
+                    '<p><strong>Total Interactions:</strong> ' + questions.length + '</p>' +
+                    '<p><strong>Answered:</strong> ' + answeredCount + '</p>' +
+                    '<p><strong>Unanswered:</strong> ' + unansweredCount + '</p>' +
+                    '<p><strong>Time Taken:</strong> ' + duration + ' seconds</p>'
+                );
+            } else {
+                $('#resultSummary').html(
+                    '<p><strong>Score:</strong> ' + correct + ' / ' + questions.length + '</p>' +
+                    '<p><strong>Correct Interactions:</strong> ' + correct + '</p>' +
+                    '<p><strong>Total Interactions:</strong> ' + questions.length + '</p>' +
+                    '<p><strong>Answered:</strong> ' + answeredCount + '</p>' +
+                    '<p><strong>Unanswered:</strong> ' + unansweredCount + '</p>' +
+                    '<p><strong>Time Taken:</strong> ' + duration + ' seconds</p>'
+                );
+            }
             $('#resultModal').modal({backdrop: 'static', keyboard: false});
         }
+    }
+
+    function wasAnswered(question, answer) {
+        var type = question.question_type;
+        if (type === 'mcq' || type === 'image_choice') {
+            return $.isArray(answer) && answer.length > 0;
+        }
+        if (type === 'matching') {
+            var matched = false;
+            $.each(answer || [], function (_, pair) {
+                if ($.trim(String(pair.right || '')) !== '') {
+                    matched = true;
+                    return false;
+                }
+            });
+            return matched;
+        }
+        if (type === 'drag_drop' || type === 'word_arrangement' || type === 'sentence_ordering' || type === 'sequencing') {
+            return $.isArray(answer) && answer.length > 0;
+        }
+        if (type === 'flashcard') {
+            return !!(answer && parseInt(answer.matched_count || 0, 10) > 0);
+        }
+        return $.trim(String(answer || '')) !== '';
     }
 
     function submitNow() {
@@ -486,19 +597,95 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
         }, 1000);
     }
 
+    function updateMemoryStatus($board, message) {
+        $('.memory-status[data-question="' + $board.data('question') + '"]').text(message);
+    }
+
+    function finishMemoryPreview($board) {
+        $board.removeClass('memory-previewing');
+        $board.find('.memory-card.previewing').removeClass('previewing');
+        updateMemoryStatus($board, 'Find the matching pairs.');
+    }
+
+    function initializeMemoryBoards() {
+        $('.memory-board').each(function () {
+            var $board = $(this);
+            $board.data('can-play', false);
+            updateMemoryStatus($board, 'Press Reveal Cards to preview the cards once before matching.');
+        });
+
+        $(document).on('click', '.reveal-memory-cards', function () {
+            var $button = $(this);
+            var questionId = $button.data('question');
+            var $board = $('.memory-board[data-question="' + questionId + '"]');
+            var previewSeconds = parseInt($board.data('preview-seconds'), 10) || 3;
+            var previewDelay = Math.max(1, previewSeconds) * 1000;
+
+            if ($button.prop('disabled')) {
+                return;
+            }
+
+            $button.prop('disabled', true).text('Cards Revealed');
+            $board.find('.memory-card').addClass('previewing');
+            updateMemoryStatus($board, 'Previewing cards for ' + previewSeconds + ' seconds...');
+
+            window.setTimeout(function () {
+                finishMemoryPreview($board);
+                $board.data('can-play', true);
+            }, previewDelay);
+        });
+
+        $(document).on('click', '.memory-card', function () {
+            var $card = $(this);
+            var $board = $card.closest('.memory-board');
+
+            if (!$board.data('can-play') || $card.hasClass('matched') || $card.hasClass('previewing') || $card.hasClass('revealed') || $board.data('locked')) {
+                return;
+            }
+
+            $card.addClass('revealed');
+            var $revealed = $board.find('.memory-card.revealed').not('.matched');
+
+            if ($revealed.length < 2) {
+                updateMemoryStatus($board, 'Select the matching card.');
+                return;
+            }
+
+            $board.data('locked', true);
+            var $first = $revealed.eq(0);
+            var $second = $revealed.eq(1);
+
+            if (String($first.data('pair')) === String($second.data('pair'))) {
+                $first.removeClass('revealed').addClass('matched');
+                $second.removeClass('revealed').addClass('matched');
+                $board.data('locked', false);
+
+                var remaining = $board.find('.memory-card').not('.matched').length;
+                if (remaining === 0) {
+                    updateMemoryStatus($board, 'Great job. All pairs matched.');
+                } else {
+                    updateMemoryStatus($board, 'Correct match. Keep going.');
+                }
+            } else {
+                updateMemoryStatus($board, 'Not a match. Try again.');
+                window.setTimeout(function () {
+                    $first.removeClass('revealed');
+                    $second.removeClass('revealed');
+                    $board.data('locked', false);
+                    updateMemoryStatus($board, 'Find the matching pairs.');
+                }, 900);
+            }
+        });
+    }
+
     $(document).ready(function () {
         if (!questions.length) {
             return;
         }
         initDragDrop();
+        initializeMemoryBoards();
         showQuestion(0);
         startTimer();
-        $('.flashcard').on('click', function () {
-            $(this).toggleClass('flipped');
-        });
-        $('.flashcard-complete').on('click', function () {
-            $(this).toggleClass('completed').text($(this).hasClass('completed') ? 'Card completed' : 'I studied this card');
-        });
         $('#nextQuestion').on('click', function () {
             if (currentIndex < questions.length - 1) {
                 currentIndex++;

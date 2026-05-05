@@ -32,7 +32,31 @@ if (empty($order_items) && !empty($edit_question['correct_answer'])) {
     }
 }
 $option_bank = !empty($interaction['options']) && is_array($interaction['options']) ? $interaction['options'] : array();
-$flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
+$selected_correct_options = array();
+if (!empty($interaction['correct']) && is_array($interaction['correct'])) {
+    $selected_correct_options = array_values(array_filter(array_map('strtoupper', $interaction['correct'])));
+} elseif (!empty($edit_question['correct_answer'])) {
+    $selected_correct_options = preg_split('/[\|,\n]+/', strtoupper((string) $edit_question['correct_answer']));
+    $selected_correct_options = array_values(array_filter(array_map('trim', $selected_correct_options)));
+}
+$flashcard_pairs = array();
+if (!empty($interaction['pairs']) && is_array($interaction['pairs'])) {
+    $flashcard_pairs = $interaction['pairs'];
+} elseif (!empty($edit_question['correct_json'])) {
+    $decoded = json_decode($edit_question['correct_json'], true);
+    $flashcard_pairs = !empty($decoded['pairs']) && is_array($decoded['pairs']) ? $decoded['pairs'] : array();
+}
+if (empty($flashcard_pairs) && !empty($edit_question['correct_answer']) && $question_type === 'flashcard') {
+    $flashcard_pairs[] = array(
+        'left'        => isset($edit_question['question_text']) ? $edit_question['question_text'] : '',
+        'right'       => (string) $edit_question['correct_answer'],
+        'right_media' => '',
+    );
+}
+for ($i = count($flashcard_pairs); $i < 3; $i++) {
+    $flashcard_pairs[] = array('left' => '', 'right' => '', 'right_media' => '');
+}
+$flashcard_preview_seconds = !empty($interaction['preview_seconds']) ? (int) $interaction['preview_seconds'] : 3;
 ?>
 <div class="content-wrapper games-theme">
 <?php $this->load->view('games/theme_css'); ?>
@@ -93,12 +117,16 @@ $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
                                     </div>
                                 <?php } ?>
                                 <div class="form-group">
-                                    <label>Correct Option</label>
-                                    <select name="correct_option" class="form-control">
+                                    <label>Correct Option(s)</label>
+                                    <div class="correct-options-list">
                                         <?php foreach (array('A', 'B', 'C', 'D') as $option) { ?>
-                                            <option value="<?php echo $option; ?>" <?php echo (isset($edit_question['correct_answer']) && $edit_question['correct_answer'] === $option) ? 'selected' : ''; ?>><?php echo $option; ?></option>
+                                            <label class="checkbox-inline">
+                                                <input type="checkbox" name="correct_option[]" value="<?php echo $option; ?>" <?php echo in_array($option, $selected_correct_options, true) ? 'checked' : ''; ?>>
+                                                <?php echo $option; ?>
+                                            </label>
                                         <?php } ?>
-                                    </select>
+                                    </div>
+                                    <p class="text-muted small">Select all answers that should be counted as correct.</p>
                                 </div>
                             </div>
 
@@ -194,9 +222,29 @@ $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
 
                             <div class="question-panel" data-type="flashcard">
                                 <div class="form-group">
-                                    <label><?php echo $this->lang->line('flashcard_back_side'); ?></label>
-                                    <textarea name="flashcard_back" class="form-control" rows="4"><?php echo html_escape($flashcard_back); ?></textarea>
-                                    <p class="text-muted small">This appears after the student flips the flashcard.</p>
+                                    <label>Reveal Duration (Seconds)</label>
+                                    <input type="number" min="1" max="60" name="flashcard_preview_seconds" class="form-control" value="<?php echo html_escape($flashcard_preview_seconds); ?>">
+                                    <p class="text-muted small">How long the cards stay visible after the student presses Reveal Cards.</p>
+                                </div>
+                                <div class="form-group">
+                                    <div class="ordering-panel-header">
+                                        <label>Memory Card Pairs</label>
+                                        <button type="button" class="btn btn-default btn-xs add-flashcard-row"><i class="fa fa-plus"></i> Add Card Pair</button>
+                                    </div>
+                                    <div id="flashcardPairRows" class="flashcard-pair-rows">
+                                        <?php foreach ($flashcard_pairs as $index => $pair) { ?>
+                                            <div class="flashcard-pair-row">
+                                                <span class="ordering-row-index"></span>
+                                                <div class="flashcard-pair-fields">
+                                                    <input type="text" name="flashcard_left[]" class="form-control" value="<?php echo html_escape(isset($pair['left']) ? $pair['left'] : ''); ?>" placeholder="Card A text / concept / prompt">
+                                                    <input type="text" name="flashcard_right[]" class="form-control" value="<?php echo html_escape(isset($pair['right']) ? $pair['right'] : ''); ?>" placeholder="Matching card text / answer / concept">
+                                                    <input type="text" name="flashcard_right_media[]" class="form-control" value="<?php echo html_escape(isset($pair['right_media']) ? $pair['right_media'] : ''); ?>" placeholder="Optional matching card image URL">
+                                                </div>
+                                                <button type="button" class="btn btn-default btn-sm remove-flashcard-row"><i class="fa fa-trash"></i></button>
+                                            </div>
+                                        <?php } ?>
+                                    </div>
+                                    <p class="text-muted small">Students briefly preview the cards, then match each pair. Correctly matched cards stay revealed.</p>
                                 </div>
                             </div>
 
@@ -287,10 +335,16 @@ $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
 .ordering-rows { display: flex; flex-direction: column; gap: 8px; }
 .ordering-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 42px; gap: 8px; align-items: center; }
 .ordering-row-index { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 34px; border: 1px solid var(--games-border-color); border-radius: 4px; background: var(--games-soft-bg); color: var(--games-body-color); font-weight: 600; }
+.correct-options-list { display: flex; flex-wrap: wrap; gap: 12px; }
+.flashcard-pair-rows { display: flex; flex-direction: column; gap: 8px; }
+.flashcard-pair-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 42px; gap: 8px; align-items: start; }
+.flashcard-pair-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 767px) {
     .ordering-panel-header { display: block; }
     .ordering-panel-header .btn { margin-top: 6px; }
     .ordering-row { grid-template-columns: 30px minmax(0, 1fr) 38px; }
+    .flashcard-pair-row { grid-template-columns: 30px minmax(0, 1fr) 38px; }
+    .flashcard-pair-fields { grid-template-columns: 1fr; }
 }
 </style>
 <script>
@@ -315,6 +369,27 @@ $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
         ).find('input').attr('name', name).val(value).end();
     }
 
+    function refreshFlashcardRows() {
+        $('#flashcardPairRows').find('.flashcard-pair-row').each(function (index) {
+            $(this).find('.ordering-row-index').text(index + 1);
+            $(this).find('.remove-flashcard-row').prop('disabled', $('#flashcardPairRows .flashcard-pair-row').length <= 1);
+        });
+    }
+
+    function createFlashcardRow() {
+        return $(
+            '<div class="flashcard-pair-row">' +
+                '<span class="ordering-row-index"></span>' +
+                '<div class="flashcard-pair-fields">' +
+                    '<input type="text" name="flashcard_left[]" class="form-control" placeholder="Card A text / concept / prompt">' +
+                    '<input type="text" name="flashcard_right[]" class="form-control" placeholder="Matching card text / answer / concept">' +
+                    '<input type="text" name="flashcard_right_media[]" class="form-control" placeholder="Optional matching card image URL">' +
+                '</div>' +
+                '<button type="button" class="btn btn-default btn-sm remove-flashcard-row"><i class="fa fa-trash"></i></button>' +
+            '</div>'
+        );
+    }
+
     function showQuestionPanel() {
         var type = $('#questionType').val();
         $('.question-panel').hide();
@@ -329,6 +404,7 @@ $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
         $('.ordering-rows').each(function () {
             refreshOrderingRows($(this));
         });
+        refreshFlashcardRows();
 
         $(document).on('click', '.add-order-row', function () {
             var target = $(this).data('target');
@@ -350,6 +426,22 @@ $flashcard_back = !empty($interaction['back']) ? $interaction['back'] : '';
             }
             $(this).closest('.ordering-row').remove();
             refreshOrderingRows($container);
+        });
+
+        $(document).on('click', '.add-flashcard-row', function () {
+            $('#flashcardPairRows').append(createFlashcardRow());
+            refreshFlashcardRows();
+        });
+
+        $(document).on('click', '.remove-flashcard-row', function () {
+            var $rows = $('#flashcardPairRows .flashcard-pair-row');
+            if ($rows.length <= 1) {
+                $(this).closest('.flashcard-pair-row').find('input').val('');
+                refreshFlashcardRows();
+                return;
+            }
+            $(this).closest('.flashcard-pair-row').remove();
+            refreshFlashcardRows();
         });
 
         $('#questionType').on('change', showQuestionPanel);

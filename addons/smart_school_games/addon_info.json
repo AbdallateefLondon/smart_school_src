@@ -2,13 +2,13 @@
   "product_id": "70011001",
   "name": "Smart School Educational Games",
   "installation_by": "NULL",
-  "version": "1.2",
-  "description": "Educational Games and Simulation Library addon for Smart School. Updater scaffold for the v1.2 release format.",
+  "version": "1.3",
+  "description": "Educational Games and Simulation Library addon for Smart School. Final v1.3 release with Online Exam-style scheduling, assignment, reporting, result controls, and simulation library integration.",
   "version_list": [
     {
-      "version": "1.2",
-      "folder_path": "./addons/smart_school_games/updater/v1_2",
-      "sort_description": "Educational Games addon release v1.2"
+      "version": "1.3",
+      "folder_path": "./addons/smart_school_games/updater/v1_3",
+      "sort_description": "Educational Games addon release v1.3"
     }
   ]
 }

@@ -50,10 +50,27 @@ class Games_model extends MY_Model
         );
     }
 
+    public function levelRankDefinitions()
+    {
+        return array(
+            1  => array('title' => 'Explorer',         'icon' => 'fa fa-compass'),
+            2  => array('title' => 'Learner',          'icon' => 'fa fa-pencil'),
+            3  => array('title' => 'Thinker',          'icon' => 'fa fa-lightbulb-o'),
+            4  => array('title' => 'Scholar',          'icon' => 'fa fa-book'),
+            5  => array('title' => 'Achiever',         'icon' => 'fa fa-trophy'),
+            6  => array('title' => 'Researcher',       'icon' => 'fa fa-flask'),
+            7  => array('title' => 'Mentor',           'icon' => 'fa fa-users'),
+            8  => array('title' => 'Innovator',        'icon' => 'fa fa-rocket'),
+            9  => array('title' => 'Academic Leader',  'icon' => 'fa fa-certificate'),
+            10 => array('title' => 'Master Scholar',   'icon' => 'fa fa-graduation-cap'),
+        );
+    }
+
     public function calculateLevel($points)
     {
         $points     = max(0, (float) $points);
         $thresholds = $this->levelThresholds();
+        $ranks      = $this->levelRankDefinitions();
         $level      = 1;
 
         foreach ($thresholds as $candidate_level => $range) {
@@ -64,6 +81,8 @@ class Games_model extends MY_Model
 
         $range       = $thresholds[$level];
         $next_level  = $level < 10 ? $level + 1 : null;
+        $rank        = isset($ranks[$level]) ? $ranks[$level] : array('title' => 'Explorer', 'icon' => 'fa fa-compass');
+        $next_rank   = $next_level !== null && isset($ranks[$next_level]) ? $ranks[$next_level] : null;
         $points_next = 0;
         $progress    = 100;
 
@@ -76,14 +95,18 @@ class Games_model extends MY_Model
 
         return array(
             'level'             => $level,
-            'level_label'       => 'Level ' . $level,
+            'level_label'       => 'Level ' . $level . ' - ' . $rank['title'],
+            'level_number_label'=> 'Level ' . $level,
             'level_tier'        => $this->levelTier($level),
+            'rank_title'        => $rank['title'],
+            'rank_icon'         => $rank['icon'],
             'level_min_points'  => $range['min'],
             'level_max_points'  => $range['max'],
             'next_level'        => $next_level,
+            'next_rank_title'   => $next_rank !== null ? $next_rank['title'] : null,
             'points_to_next'    => $points_next,
             'progress_percent'  => $progress,
-            'progress_label'    => $next_level === null ? 'Level 10 reached' : 'Level ' . $level . ' to Level ' . $next_level,
+            'progress_label'    => $next_level === null ? $rank['title'] . ' achieved' : $rank['title'] . ' to ' . $next_rank['title'],
         );
     }
 
@@ -358,8 +381,17 @@ class Games_model extends MY_Model
         }
 
         $teacher_sections = $this->currentTeacherClassSections();
+        $question_count_sql = $this->db->table_exists('game_questions')
+            ? '(SELECT COUNT(*) FROM game_questions WHERE game_questions.game_id = games.id AND game_questions.is_active = 1)'
+            : '0';
+        $participant_count_sql = $this->db->table_exists('game_participants')
+            ? '(SELECT COUNT(*) FROM game_participants WHERE game_participants.game_id = games.id AND game_participants.session_id = games.session_id AND game_participants.is_active = 1)'
+            : '0';
+        $challenge_join = "primary_challenge.id = (SELECT gc.id FROM game_challenges gc WHERE gc.game_id = games.id AND gc.is_active = 1 ORDER BY gc.id ASC LIMIT 1)";
 
-        $this->db->select('games.*, game_types.name as game_type_name, classes.class, sections.section, staff.name as staff_name, staff.surname as staff_surname')
+        $this->db->select('games.*, game_types.name as game_type_name, game_types.engine_key, game_class_sections.class_id as assigned_class_id, game_class_sections.section_id as assigned_section_id, classes.class, sections.section, staff.name as staff_name, staff.surname as staff_surname, primary_challenge.id as challenge_id, primary_challenge.start_at as challenge_start_at, primary_challenge.end_at as challenge_end_at, primary_challenge.max_attempts, primary_challenge.time_limit_seconds, primary_challenge.publish_result, primary_challenge.score_policy')
+            ->select($question_count_sql . ' as questions_count', false)
+            ->select($participant_count_sql . ' as participants_count', false)
             ->from('games')
             ->where('games.session_id', $this->filterSession($filters))
             ->order_by('games.id', 'desc');
@@ -368,12 +400,19 @@ class Games_model extends MY_Model
             ->join('game_class_sections', 'game_class_sections.game_id = games.id', 'left')
             ->join('classes', 'classes.id = game_class_sections.class_id', 'left')
             ->join('sections', 'sections.id = game_class_sections.section_id', 'left')
-            ->join('staff', 'staff.id = games.assigned_staff_id', 'left');
+            ->join('staff', 'staff.id = games.assigned_staff_id', 'left')
+            ->join('game_challenges primary_challenge', $challenge_join, 'left', false);
 
         $this->applyCommonGameFilters($filters, 'games');
         $this->applyTeacherClassSectionRowsFilter('game_class_sections', $teacher_sections);
 
-        return $this->dedupeRowsById($this->safeResultArray());
+        $rows = $this->dedupeRowsById($this->safeResultArray());
+        foreach ($rows as $index => $row) {
+            $rows[$index]['runtime_status'] = $this->gameRuntimeStatus($row);
+            $rows[$index]['teacher_name'] = trim((isset($row['staff_name']) ? $row['staff_name'] : '') . ' ' . (isset($row['staff_surname']) ? $row['staff_surname'] : ''));
+        }
+
+        return $rows;
     }
 
     public function getGame($id)
@@ -535,6 +574,15 @@ class Games_model extends MY_Model
             'total_points'   => !empty($row['total_points']) ? round((float) $row['total_points'], 2) : 0,
             'avg_percentage' => !empty($row['avg_percentage']) ? round((float) $row['avg_percentage'], 2) : 0,
         );
+    }
+
+    public function gameHasAttempts($game_id)
+    {
+        if (!$this->db->table_exists('game_attempts')) {
+            return false;
+        }
+
+        return (bool) $this->db->where('game_id', (int) $game_id)->count_all_results('game_attempts');
     }
 
     public function getGameAchievementRows($game_id, $limit = 10)
@@ -801,6 +849,123 @@ class Games_model extends MY_Model
         return $this->assignStudentSessions($game_id, array_column($students, 'id'), $assigned_by);
     }
 
+    public function searchAssignableStudents($game_id, $class_id, $section_id)
+    {
+        if (!$this->tablesReady(array('game_participants', 'student_session', 'students', 'classes', 'sections'))) {
+            return array();
+        }
+
+        $game = $this->getGame($game_id);
+        if (empty($game)) {
+            return array();
+        }
+
+        $sql = 'SELECT student_session.id as student_session_id,
+                    students.admission_no,
+                    students.firstname,
+                    students.middlename,
+                    students.lastname,
+                    students.father_name,
+                    students.gender,
+                    classes.class,
+                    sections.section,
+                    participant.id as participant_id,
+                    participant.status as participant_status,
+                    participant.is_active as participant_is_active
+                FROM student_session
+                INNER JOIN students ON students.id = student_session.student_id
+                INNER JOIN classes ON classes.id = student_session.class_id
+                INNER JOIN sections ON sections.id = student_session.section_id
+                LEFT JOIN game_participants participant ON participant.student_session_id = student_session.id
+                    AND participant.game_id = ?
+                    AND participant.session_id = ?
+                WHERE student_session.session_id = ?
+                    AND student_session.class_id = ?
+                    AND student_session.section_id = ?
+                    AND students.is_active = ?
+                ORDER BY students.firstname ASC, students.lastname ASC';
+
+        $rows = $this->db->query($sql, array(
+            $game_id,
+            $game['session_id'],
+            $game['session_id'],
+            (int) $class_id,
+            (int) $section_id,
+            'yes',
+        ))->result_array();
+
+        foreach ($rows as $index => $row) {
+            $rows[$index]['student_name'] = $this->studentNameFromRow($row);
+            $rows[$index]['is_assigned'] = !empty($row['participant_id']) && (int) $row['participant_is_active'] === 1;
+        }
+
+        return $rows;
+    }
+
+    public function syncAssignedStudents($game_id, $class_id, $section_id, $student_session_ids, $assigned_by = null)
+    {
+        $game = $this->getGame($game_id);
+        if (empty($game)) {
+            return false;
+        }
+
+        $selected_ids = array_values(array_unique(array_filter(array_map('intval', (array) $student_session_ids))));
+        $valid_ids = $this->db->select('student_session.id')
+            ->from('student_session')
+            ->join('students', 'students.id = student_session.student_id')
+            ->where('student_session.session_id', $game['session_id'])
+            ->where('student_session.class_id', (int) $class_id)
+            ->where('student_session.section_id', (int) $section_id)
+            ->where('students.is_active', 'yes')
+            ->get()
+            ->result_array();
+        $selected_ids = array_values(array_intersect($selected_ids, array_map('intval', array_column($valid_ids, 'id'))));
+        $existing_rows = $this->db->where(array(
+            'session_id' => $game['session_id'],
+            'game_id'    => $game_id,
+            'class_id'   => (int) $class_id,
+            'section_id' => (int) $section_id,
+        ))->get('game_participants')->result_array();
+
+        $existing_by_student = array();
+        foreach ($existing_rows as $row) {
+            $existing_by_student[(int) $row['student_session_id']] = $row;
+        }
+
+        $this->db->trans_start();
+        $this->db->trans_strict(false);
+
+        foreach ($existing_by_student as $student_session_id => $row) {
+            if (in_array($student_session_id, $selected_ids, true)) {
+                $this->db->where('id', $row['id'])->update('game_participants', array(
+                    'status'      => 'assigned',
+                    'assigned_by' => $assigned_by,
+                    'is_active'   => 1,
+                ));
+                continue;
+            }
+
+            $this->purgeStudentGameData($game_id, $student_session_id, $row);
+            $this->db->where('id', $row['id'])->update('game_participants', array(
+                'status'    => 'unassigned',
+                'is_active' => 0,
+            ));
+        }
+
+        $missing_ids = array_values(array_diff($selected_ids, array_keys($existing_by_student)));
+        if (!empty($missing_ids)) {
+            $this->assignStudentSessions($game_id, $missing_ids, $assigned_by);
+        }
+
+        $this->db->trans_complete();
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return false;
+        }
+
+        return true;
+    }
+
     public function assignStudentSessions($game_id, $student_session_ids, $assigned_by = null)
     {
         $game = $this->getGame($game_id);
@@ -818,20 +983,28 @@ class Games_model extends MY_Model
                 continue;
             }
 
-            $exists = $this->db->where(array(
-                'session_id'          => $game['session_id'],
-                'game_id'             => $game_id,
-                'student_session_id'  => $student_session_id,
-            ))->get('game_participants')->num_rows();
-
-            if ($exists > 0) {
-                continue;
-            }
-
             $class_section = $this->db->get_where('class_sections', array(
                 'class_id'   => $session['class_id'],
                 'section_id' => $session['section_id'],
             ))->row_array();
+
+            $exists = $this->db->where(array(
+                'session_id'          => $game['session_id'],
+                'game_id'             => $game_id,
+                'student_session_id'  => $student_session_id,
+            ))->get('game_participants')->row_array();
+
+            if (!empty($exists)) {
+                $this->db->where('id', $exists['id'])->update('game_participants', array(
+                    'class_section_id' => !empty($class_section) ? $class_section['id'] : null,
+                    'class_id'         => $session['class_id'],
+                    'section_id'       => $session['section_id'],
+                    'status'           => 'assigned',
+                    'assigned_by'      => $assigned_by,
+                    'is_active'        => 1,
+                ));
+                continue;
+            }
 
             $this->db->insert('game_participants', array(
                 'session_id'          => $game['session_id'],
@@ -863,58 +1036,197 @@ class Games_model extends MY_Model
         return $this->db->get_where('game_participants', array(
             'game_id'            => $game_id,
             'student_session_id' => $student_session_id,
+            'is_active'          => 1,
         ))->row_array();
+    }
+
+    public function syncChallengeScorePublication($challenge_id, $publish)
+    {
+        if (!$this->tablesReady(array('game_scores', 'game_challenges'))) {
+            return false;
+        }
+
+        $challenge = $this->getChallenge($challenge_id);
+        if (empty($challenge)) {
+            return false;
+        }
+
+        return $this->syncGameScorePublication($challenge['game_id'], $publish, array((int) $challenge_id));
+    }
+
+    public function syncGameScorePublication($game_id, $publish, $challenge_ids = null)
+    {
+        if (!$this->tablesReady(array('game_scores', 'game_challenges'))) {
+            return false;
+        }
+
+        $game = $this->getGame($game_id);
+        if (empty($game)) {
+            return false;
+        }
+
+        $publish_value = $publish ? 1 : 0;
+        $published_at  = $publish ? date('Y-m-d H:i:s') : null;
+
+        $this->db->trans_start();
+        $this->db->trans_strict(false);
+        if (is_array($challenge_ids) && !empty($challenge_ids)) {
+            $this->db->where_in('challenge_id', array_map('intval', $challenge_ids));
+        } else {
+            $this->db->where('game_id', (int) $game_id);
+        }
+        $this->db->update('game_scores', array(
+            'is_published'  => $publish_value,
+            'result_status' => $publish ? 'published' : 'submitted',
+            'published_at'  => $published_at,
+        ));
+
+        if ($this->db->table_exists('game_achievements')) {
+            if (is_array($challenge_ids) && !empty($challenge_ids)) {
+                $this->db->where_in('challenge_id', array_map('intval', $challenge_ids));
+            } else {
+                $this->db->where('game_id', (int) $game_id);
+            }
+            $this->db->update('game_achievements', array(
+                'is_published' => $publish_value,
+                'published_at' => $published_at,
+            ));
+        }
+
+        if (is_array($challenge_ids) && !empty($challenge_ids)) {
+            $this->db->where_in('id', array_map('intval', $challenge_ids));
+        } else {
+            $this->db->where('game_id', (int) $game_id);
+        }
+        $this->db->update('game_challenges', array(
+            'publish_result' => $publish_value,
+        ));
+        $this->db->trans_complete();
+
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return false;
+        }
+
+        $this->rebuildLeaderboard(array(
+            'session_id' => $game['session_id'],
+            'game_id'    => $game_id,
+        ));
+
+        if (is_array($challenge_ids) && !empty($challenge_ids)) {
+            foreach (array_map('intval', $challenge_ids) as $challenge_id) {
+                $this->rebuildLeaderboard(array(
+                    'session_id'   => $game['session_id'],
+                    'game_id'      => $game_id,
+                    'challenge_id' => $challenge_id,
+                ));
+            }
+        }
+
+        return true;
+    }
+
+    public function getOpenAttempt($challenge_id, $student_session_id)
+    {
+        if (!$this->db->table_exists('game_attempts')) {
+            return array();
+        }
+
+        return $this->db->where('challenge_id', (int) $challenge_id)
+            ->where('student_session_id', (int) $student_session_id)
+            ->where('status', 'started')
+            ->where('submitted_at IS NULL', null, false)
+            ->order_by('id', 'desc')
+            ->get('game_attempts')
+            ->row_array();
+    }
+
+    private function countChallengeAttempts($challenge_id, $student_session_id, $session_id = null)
+    {
+        if (!$this->db->table_exists('game_attempts')) {
+            return 0;
+        }
+
+        $this->db->from('game_attempts')
+            ->where('challenge_id', (int) $challenge_id)
+            ->where('student_session_id', (int) $student_session_id);
+
+        if (!empty($session_id)) {
+            $this->db->where('session_id', (int) $session_id);
+        }
+
+        return (int) $this->db->count_all_results();
     }
 
     public function studentCanAccessChallenge($challenge_id, $student_session_id)
     {
+        $state = $this->getStudentChallengeAccessState($challenge_id, $student_session_id);
+        return !empty($state['allowed']);
+    }
+
+    public function getStudentChallengeAccessState($challenge_id, $student_session_id)
+    {
         $challenge = $this->getChallenge($challenge_id);
         if (empty($challenge) || (int) $challenge['is_active'] !== 1 || $challenge['status'] !== 'published') {
-            return false;
+            return array('allowed' => false, 'status' => 'inactive', 'message' => 'This game is not active right now.');
+        }
+
+        $game = $this->getGame($challenge['game_id']);
+        if (empty($game) || (int) $game['is_active'] !== 1 || $game['status'] !== 'published') {
+            return array('allowed' => false, 'status' => 'inactive', 'message' => 'This game is not published.');
         }
 
         $student_session = $this->db->get_where('student_session', array('id' => $student_session_id))->row_array();
         if (empty($student_session) || (int) $student_session['session_id'] !== (int) $challenge['session_id']) {
-            return false;
+            return array('allowed' => false, 'status' => 'invalid_session', 'message' => 'The game does not belong to the current academic session.');
         }
 
-        $target = $this->db->where(array(
-            'session_id' => $challenge['session_id'],
-            'game_id'    => $challenge['game_id'],
-            'class_id'   => $student_session['class_id'],
-            'section_id' => $student_session['section_id'],
-            'is_active'  => 1,
-        ))->get('game_class_sections')->num_rows();
+        $participant = $this->getParticipant($challenge['game_id'], $student_session_id);
+        if (empty($participant)) {
+            return array('allowed' => false, 'status' => 'not_assigned', 'message' => 'You are not assigned to this game.');
+        }
 
-        return $target > 0;
+        return $this->buildChallengeAccessState($challenge, $game, $student_session, $participant);
     }
 
     public function submitAttempt($challenge_id, $student_session_id, $raw_result, $request_meta = array())
     {
-        if (!$this->studentCanAccessChallenge($challenge_id, $student_session_id)) {
+        $challenge = $this->getChallenge($challenge_id);
+        if (empty($challenge)) {
             return false;
         }
-
-        $challenge = $this->getChallenge($challenge_id);
         $challenge['questions'] = $this->listQuestions($challenge['game_id'], true);
         $participant = $this->getParticipant($challenge['game_id'], $student_session_id);
 
         if (empty($participant)) {
-            $this->assignStudentSessions($challenge['game_id'], array($student_session_id));
-            $participant = $this->getParticipant($challenge['game_id'], $student_session_id);
+            return false;
         }
 
-        $attempt_count = $this->db->where(array(
-            'participant_id' => $participant['id'],
-            'challenge_id'   => $challenge_id,
-        ))->get('game_attempts')->num_rows();
+        $attempt_id = !empty($request_meta['attempt_id']) ? (int) $request_meta['attempt_id'] : 0;
+        $active_attempt = array();
+        if ($attempt_id > 0) {
+            $active_attempt = $this->db->get_where('game_attempts', array(
+                'id'                 => $attempt_id,
+                'challenge_id'       => $challenge_id,
+                'student_session_id' => $student_session_id,
+                'status'             => 'started',
+            ))->row_array();
+        }
+        if (empty($active_attempt)) {
+            $active_attempt = $this->getOpenAttempt($challenge_id, $student_session_id);
+        }
+        if (empty($active_attempt)) {
+            return false;
+        }
+
+        $attempt_count = $this->countChallengeAttempts($challenge_id, $student_session_id, $challenge['session_id']);
 
         $this->load->library('gameengine_lib');
-        $started_at   = isset($request_meta['started_at']) ? $request_meta['started_at'] : date('Y-m-d H:i:s');
+        $started_at   = !empty($active_attempt['started_at']) ? $active_attempt['started_at'] : date('Y-m-d H:i:s');
         $submitted_at = date('Y-m-d H:i:s');
         $validation   = $this->gameengine_lib->validateAttempt(
             $challenge,
-            $attempt_count,
+            max(0, $attempt_count - 1),
             $started_at,
             $submitted_at,
             isset($request_meta['duration_seconds']) ? $request_meta['duration_seconds'] : null
@@ -927,12 +1239,13 @@ class Games_model extends MY_Model
         $score = $this->gameengine_lib->calculateAttemptScore($challenge, $raw_result);
 
         $attempt = array(
+            'id'                 => $active_attempt['id'],
             'session_id'         => $challenge['session_id'],
             'game_id'            => $challenge['game_id'],
             'challenge_id'       => $challenge_id,
             'participant_id'     => $participant['id'],
             'student_session_id' => $student_session_id,
-            'attempt_no'         => $attempt_count + 1,
+            'attempt_no'         => $active_attempt['attempt_no'],
             'started_at'         => $started_at,
             'submitted_at'       => $submitted_at,
             'duration_seconds'   => isset($request_meta['duration_seconds']) ? $request_meta['duration_seconds'] : null,
@@ -947,8 +1260,8 @@ class Games_model extends MY_Model
 
         $this->db->trans_start();
         $this->db->trans_strict(false);
-        $this->db->insert('game_attempts', $attempt);
-        $attempt_id = $this->db->insert_id();
+        $this->saveRecord('game_attempts', $attempt, 'game attempt');
+        $attempt_id = $active_attempt['id'];
         $score_id = $this->upsertScoreFromAttempt($attempt_id, $score);
         if ($score_id) {
             $this->rebuildLeaderboard(array(
@@ -974,6 +1287,55 @@ class Games_model extends MY_Model
         }
 
         return $attempt_id;
+    }
+
+    public function beginAttempt($challenge_id, $student_session_id, $request_meta = array())
+    {
+        $state = $this->getStudentChallengeAccessState($challenge_id, $student_session_id);
+        if (empty($state['allowed'])) {
+            return false;
+        }
+
+        $existing = $this->getOpenAttempt($challenge_id, $student_session_id);
+        if (!empty($existing)) {
+            return $existing;
+        }
+
+        $challenge = $this->getChallenge($challenge_id);
+        if (empty($challenge)) {
+            return false;
+        }
+
+        $participant = $this->getParticipant($challenge['game_id'], $student_session_id);
+        if (empty($participant)) {
+            return false;
+        }
+
+        $attempt_count = $this->countChallengeAttempts($challenge_id, $student_session_id, $challenge['session_id']);
+
+        if ((int) $challenge['max_attempts'] > 0 && $attempt_count >= (int) $challenge['max_attempts']) {
+            return false;
+        }
+
+        $data = array(
+            'session_id'         => $challenge['session_id'],
+            'game_id'            => $challenge['game_id'],
+            'challenge_id'       => $challenge_id,
+            'participant_id'     => $participant['id'],
+            'student_session_id' => $student_session_id,
+            'attempt_no'         => $attempt_count + 1,
+            'started_at'         => date('Y-m-d H:i:s'),
+            'status'             => 'started',
+            'ip_address'         => isset($request_meta['ip_address']) ? $request_meta['ip_address'] : null,
+            'user_agent'         => isset($request_meta['user_agent']) ? $request_meta['user_agent'] : null,
+        );
+
+        $attempt_id = $this->saveRecord('game_attempts', $data, 'game attempt');
+        if (empty($attempt_id)) {
+            return false;
+        }
+
+        return $this->db->get_where('game_attempts', array('id' => $attempt_id))->row_array();
     }
 
     public function upsertScoreFromAttempt($attempt_id, $score)
@@ -1298,15 +1660,8 @@ class Games_model extends MY_Model
             ->join('game_challenges primary_challenge', $challenge_join, 'left', false)
             ->where('games.session_id', $session_id)
             ->where('games.is_active', 1)
-            ->where('games.status', 'published');
-
-        $this->db->group_start()
-            ->group_start()
-                ->where('game_class_sections.class_id', $class_id)
-                ->where('game_class_sections.section_id', $section_id)
-            ->group_end()
-            ->or_where('student_participant.id IS NOT NULL', null, false)
-        ->group_end();
+            ->where('games.status', 'published')
+            ->where('student_participant.id IS NOT NULL', null, false);
 
         if (!empty($filters['game_id'])) {
             $this->db->where('games.id', (int) $filters['game_id']);
@@ -1339,6 +1694,13 @@ class Games_model extends MY_Model
             $rows[$index]['is_new']         = !empty($row['created_at']) && strtotime($row['created_at']) >= strtotime('-14 days') ? 1 : 0;
             $rows[$index]['is_most_played'] = $max_participants > 0 && (int) $row['participants_count'] === $max_participants ? 1 : 0;
             $rows[$index]['top_students']   = $this->getGameTopPreview($session_id, $row['id'], $class_id, $section_id, 3);
+            $access_state = !empty($row['challenge_id'])
+                ? $this->getStudentChallengeAccessState((int) $row['challenge_id'], $student_session_id)
+                : array('allowed' => false, 'status' => 'inactive', 'message' => 'No published challenge is available for this game.');
+            $rows[$index]['access_state']   = $access_state;
+            $rows[$index]['access_status']  = isset($access_state['status']) ? $access_state['status'] : 'inactive';
+            $rows[$index]['access_message'] = isset($access_state['message']) ? $access_state['message'] : '';
+            $rows[$index]['can_enter']      = !empty($access_state['allowed']) ? 1 : 0;
         }
 
         return array_values($rows);
@@ -1354,6 +1716,24 @@ class Games_model extends MY_Model
         $current_class = (array) $current_class;
         $game = $games[0];
         $game['challenges'] = $this->getStudentChallenges($current_class, $game_id);
+        $game['featured_challenge'] = array();
+        $game['featured_access_state'] = array('allowed' => false, 'status' => 'inactive', 'message' => 'No published challenge is available for this game.');
+        foreach ((array) $game['challenges'] as $challenge) {
+            $state = $this->getStudentChallengeAccessState($challenge['id'], $current_class['student_session_id']);
+            if (empty($game['featured_challenge'])) {
+                $game['featured_challenge'] = $challenge;
+                $game['featured_access_state'] = $state;
+            }
+            if (!empty($state['allowed'])) {
+                $game['featured_challenge'] = $challenge;
+                $game['featured_access_state'] = $state;
+                break;
+            }
+            if ($state['status'] === 'upcoming' && (!isset($game['featured_access_state']['status']) || $game['featured_access_state']['status'] !== 'upcoming')) {
+                $game['featured_challenge'] = $challenge;
+                $game['featured_access_state'] = $state;
+            }
+        }
         $game['leaderboard'] = $this->getLeaderboard(array(
             'session_id' => $this->current_sessionFromCurrentClass($current_class),
             'game_id'    => $game_id,
@@ -1362,6 +1742,7 @@ class Games_model extends MY_Model
         ));
         $game['questions'] = $this->db->table_exists('game_questions') ? $this->listQuestions($game_id, true) : array();
         $game['my_scores'] = $this->getStudentScoresForGame($current_class, $game_id);
+        $game['has_hidden_scores'] = $this->studentHasHiddenScoresForGame($current_class, $game_id);
 
         return $game;
     }
@@ -1384,19 +1765,34 @@ class Games_model extends MY_Model
             ->result_array();
     }
 
+    public function studentHasHiddenScoresForGame($current_class, $game_id)
+    {
+        if (!$this->db->table_exists('game_scores')) {
+            return false;
+        }
+
+        $count = $this->db->from('game_scores')
+            ->where('student_session_id', $current_class['student_session_id'])
+            ->where('session_id', $this->current_sessionFromCurrentClass($current_class))
+            ->where('game_id', (int) $game_id)
+            ->where('is_published', 0)
+            ->count_all_results();
+
+        return $count > 0;
+    }
+
     public function getStudentChallenges($current_class, $game_id = null)
     {
-        if (!$this->tablesReady(array('game_challenges', 'games', 'game_class_sections'))) {
+        if (!$this->tablesReady(array('game_challenges', 'games', 'game_participants'))) {
             return array();
         }
 
+        $student_session_id = isset($current_class['student_session_id']) ? (int) $current_class['student_session_id'] : 0;
         $this->db->select('game_challenges.*, games.title as game_title')
             ->from('game_challenges')
             ->join('games', 'games.id = game_challenges.game_id')
-            ->join('game_class_sections', 'game_class_sections.game_id = games.id')
+            ->join('game_participants student_participant', 'student_participant.game_id = games.id AND student_participant.student_session_id = ' . $student_session_id . ' AND student_participant.is_active = 1')
             ->where('game_challenges.session_id', $this->current_sessionFromCurrentClass($current_class))
-            ->where('game_class_sections.class_id', $current_class['class_id'])
-            ->where('game_class_sections.section_id', $current_class['section_id'])
             ->where('game_challenges.is_active', 1)
             ->where('game_challenges.status', 'published')
             ->order_by('game_challenges.start_at', 'desc');
@@ -1574,7 +1970,9 @@ class Games_model extends MY_Model
                     students.lastname,
                     classes.class,
                     sections.section,
+                    game_participants.id as participant_id,
                     game_participants.status as participant_status,
+                    game_participants.is_active as participant_is_active,
                     COALESCE(score_agg.points, 0) as points,
                     COALESCE(score_agg.score, 0) as score,
                     score_agg.percentage,
@@ -1627,9 +2025,16 @@ class Games_model extends MY_Model
         $rows = $this->appendLevelData($rows, $session_id);
         foreach ($rows as $index => $row) {
             $attempts = !empty($row['attempts_count']) ? (int) $row['attempts_count'] : 0;
-            $rows[$index]['status'] = $attempts > 0 ? 'completed' : 'pending';
+            $is_assigned = !empty($row['participant_id']) && (int) $row['participant_is_active'] === 1;
+            $rows[$index]['assignment_status'] = $is_assigned ? 'assigned' : 'not_assigned';
+            if (!$is_assigned) {
+                $rows[$index]['status'] = 'not_assigned';
+            } else {
+                $rows[$index]['status'] = $attempts > 0 ? 'completed' : 'pending';
+            }
             $rows[$index]['rank']   = !empty($row['rank_position']) ? $row['rank_position'] : '';
             $rows[$index]['percentage'] = $row['percentage'] === null ? '' : round((float) $row['percentage'], 2);
+            $rows[$index]['student_name'] = $this->studentNameFromRow($row);
         }
 
         return $rows;
@@ -1699,6 +2104,74 @@ class Games_model extends MY_Model
         return $rows;
     }
 
+    public function getGameStudentResult($game_id, $student_session_id)
+    {
+        if (!$this->tablesReady(array('game_attempts', 'games', 'student_session', 'students', 'classes', 'sections'))) {
+            return array();
+        }
+
+        $game = $this->getGame($game_id);
+        if (empty($game)) {
+            return array();
+        }
+
+        $student = $this->db->select('student_session.id as student_session_id, student_session.class_id, student_session.section_id, students.admission_no, students.firstname, students.middlename, students.lastname, students.father_name, classes.class, sections.section')
+            ->from('student_session')
+            ->join('students', 'students.id = student_session.student_id')
+            ->join('classes', 'classes.id = student_session.class_id')
+            ->join('sections', 'sections.id = student_session.section_id')
+            ->where('student_session.id', (int) $student_session_id)
+            ->get()
+            ->row_array();
+
+        if (empty($student)) {
+            return array();
+        }
+
+        $attempt_rows = $this->db->select('game_attempts.*, game_challenges.title as challenge_title, game_challenges.instructions as challenge_instructions, game_challenges.publish_result, game_challenges.score_policy')
+            ->from('game_attempts')
+            ->join('game_challenges', 'game_challenges.id = game_attempts.challenge_id', 'left')
+            ->where('game_attempts.game_id', $game_id)
+            ->where('game_attempts.student_session_id', (int) $student_session_id)
+            ->where('game_attempts.session_id', $game['session_id'])
+            ->order_by('game_attempts.attempt_no', 'desc')
+            ->order_by('game_attempts.id', 'desc')
+            ->get()
+            ->result_array();
+
+        $score_rows = $this->db->where(array(
+            'game_id'            => $game_id,
+            'student_session_id' => (int) $student_session_id,
+            'session_id'         => $game['session_id'],
+        ))->order_by('created_at', 'desc')->get('game_scores')->result_array();
+
+        $this->load->library('gameengine_lib');
+        $questions_cache = array();
+        foreach ($attempt_rows as $index => $attempt) {
+            $challenge_id = (int) $attempt['challenge_id'];
+            if (!isset($questions_cache[$challenge_id])) {
+                $challenge = $this->getChallenge($challenge_id);
+                $challenge['questions'] = $this->listQuestions($game_id, true);
+                $questions_cache[$challenge_id] = $challenge;
+            }
+
+            $review = $this->gameengine_lib->buildAttemptReview(
+                $questions_cache[$challenge_id],
+                !empty($attempt['raw_result_json']) ? json_decode($attempt['raw_result_json'], true) : array()
+            );
+
+            $attempt_rows[$index]['review'] = $review;
+        }
+
+        return array(
+            'game'       => $game,
+            'student'    => $student,
+            'attempts'   => $attempt_rows,
+            'scores'     => $score_rows,
+            'participant' => $this->getParticipant($game_id, $student_session_id),
+        );
+    }
+
     private function countReportStatus($rows, $status)
     {
         $count = 0;
@@ -1713,7 +2186,7 @@ class Games_model extends MY_Model
 
     private function gameRuntimeStatus($game)
     {
-        $now        = time();
+        $now        = strtotime(date('Y-m-d H:i:s'));
         $start_time = !empty($game['challenge_start_at']) ? strtotime($game['challenge_start_at']) : (!empty($game['start_date']) ? strtotime($game['start_date'] . ' 00:00:00') : null);
         $end_time   = !empty($game['challenge_end_at']) ? strtotime($game['challenge_end_at']) : (!empty($game['end_date']) ? strtotime($game['end_date'] . ' 23:59:59') : null);
 
@@ -1725,6 +2198,117 @@ class Games_model extends MY_Model
         }
 
         return 'active';
+    }
+
+    private function buildChallengeAccessState($challenge, $game, $student_session, $participant)
+    {
+        $runtime_status = $this->gameRuntimeStatus(array(
+            'challenge_start_at' => $challenge['start_at'],
+            'challenge_end_at'   => $challenge['end_at'],
+            'start_date'         => $game['start_date'],
+            'end_date'           => $game['end_date'],
+        ));
+
+        if ($runtime_status === 'upcoming') {
+            return array(
+                'allowed'              => false,
+                'status'               => 'upcoming',
+                'message'              => !empty($challenge['start_at']) ? 'This game will open at ' . $challenge['start_at'] . '.' : 'This game will open at the scheduled time.',
+                'attempts_used'        => 0,
+                'attempts_allowed'     => max(1, (int) $challenge['max_attempts']),
+                'attempts_remaining'   => max(1, (int) $challenge['max_attempts']),
+                'time_window_seconds'  => $this->remainingWindowSeconds($challenge, $game),
+            );
+        }
+
+        if ($runtime_status === 'ended') {
+            return array(
+                'allowed'              => false,
+                'status'               => 'ended',
+                'message'              => 'This game is closed.',
+                'attempts_used'        => 0,
+                'attempts_allowed'     => max(1, (int) $challenge['max_attempts']),
+                'attempts_remaining'   => 0,
+                'time_window_seconds'  => 0,
+            );
+        }
+
+        $attempts_allowed = max(1, (int) $challenge['max_attempts']);
+        $attempts_used = 0;
+        $open_attempt = array();
+        if ($this->db->table_exists('game_attempts')) {
+            $attempts_used = $this->countChallengeAttempts($challenge['id'], $student_session['id'], $challenge['session_id']);
+            $open_attempt = $this->getOpenAttempt($challenge['id'], $student_session['id']);
+        }
+        $attempts_remaining = max(0, $attempts_allowed - $attempts_used);
+
+        if (!empty($open_attempt)) {
+            if (!empty($challenge['time_limit_seconds']) && !empty($open_attempt['started_at'])) {
+                $elapsed = strtotime(date('Y-m-d H:i:s')) - strtotime($open_attempt['started_at']);
+                if ($elapsed >= (int) $challenge['time_limit_seconds']) {
+                    return array(
+                        'allowed'              => false,
+                        'status'               => 'time_expired',
+                        'message'              => 'This attempt has already reached its time limit.',
+                        'attempts_used'        => $attempts_used,
+                        'attempts_allowed'     => $attempts_allowed,
+                        'attempts_remaining'   => $attempts_remaining,
+                        'time_window_seconds'  => 0,
+                        'active_attempt_id'    => (int) $open_attempt['id'],
+                        'has_open_attempt'     => 1,
+                    );
+                }
+            }
+
+            return array(
+                'allowed'              => true,
+                'status'               => 'active',
+                'message'              => 'Resume your current attempt.',
+                'attempts_used'        => $attempts_used,
+                'attempts_allowed'     => $attempts_allowed,
+                'attempts_remaining'   => $attempts_remaining,
+                'time_window_seconds'  => $this->remainingWindowSeconds($challenge, $game),
+                'active_attempt_id'    => (int) $open_attempt['id'],
+                'has_open_attempt'     => 1,
+            );
+        }
+
+        if ($attempts_remaining <= 0) {
+            return array(
+                'allowed'              => false,
+                'status'               => 'attempts_exhausted',
+                'message'              => 'You have already used all allowed attempts for this game.',
+                'attempts_used'        => $attempts_used,
+                'attempts_allowed'     => $attempts_allowed,
+                'attempts_remaining'   => 0,
+                'time_window_seconds'  => $this->remainingWindowSeconds($challenge, $game),
+                'active_attempt_id'    => 0,
+                'has_open_attempt'     => 0,
+            );
+        }
+
+        return array(
+            'allowed'              => true,
+            'status'               => 'active',
+            'message'              => '',
+            'attempts_used'        => $attempts_used,
+            'attempts_allowed'     => $attempts_allowed,
+            'attempts_remaining'   => $attempts_remaining,
+            'time_window_seconds'  => $this->remainingWindowSeconds($challenge, $game),
+            'active_attempt_id'    => 0,
+            'has_open_attempt'     => 0,
+        );
+    }
+
+    private function remainingWindowSeconds($challenge, $game)
+    {
+        $end_value = !empty($challenge['end_at']) ? $challenge['end_at'] : (!empty($game['end_date']) ? $game['end_date'] . ' 23:59:59' : null);
+        if (empty($end_value)) {
+            return 0;
+        }
+
+        $seconds = strtotime($end_value) - strtotime(date('Y-m-d H:i:s'));
+        return $seconds > 0 ? (int) $seconds : 0;
     }
 
     private function getGameTopPreview($session_id, $game_id, $class_id, $section_id, $limit = 3)
@@ -1774,10 +2358,17 @@ class Games_model extends MY_Model
         $this->applyTeacherClassSectionRowsFilter('game_scores', $teacher_sections);
         $rows = $this->safeResultArray();
         foreach ($rows as $index => $row) {
+            $total_points = isset($row['session_id'], $row['student_session_id'])
+                ? $this->getStudentSessionTotalPoints($row['session_id'], $row['student_session_id'])
+                : 0;
+            $level = $this->calculateLevel($total_points);
             $rows[$index]['achievement_type'] = 'score_milestone';
             $rows[$index]['title']            = 'Completed: ' . $row['game_title'];
             $rows[$index]['description']      = 'Generated from published game score.';
-            $rows[$index]['badge_icon']       = 'fa fa-star';
+            $rows[$index]['badge_icon']       = $level['rank_title'];
+            $rows[$index]['badge_icon_class'] = $level['rank_icon'];
+            $rows[$index]['level_label']      = $level['level_label'];
+            $rows[$index]['rank_title']       = $level['rank_title'];
             $rows[$index]['rank_position']    = null;
             $rows[$index]['is_published']     = 1;
             $rows[$index]['derived']          = 1;
@@ -1826,6 +2417,62 @@ class Games_model extends MY_Model
         }
 
         return $id;
+    }
+
+    private function purgeStudentGameData($game_id, $student_session_id, $participant_row = array())
+    {
+        if (empty($game_id) || empty($student_session_id)) {
+            return false;
+        }
+
+        $game = $this->getGame($game_id);
+        if (empty($game)) {
+            return false;
+        }
+
+        $this->db->trans_start();
+        $this->db->trans_strict(false);
+
+        if ($this->db->table_exists('game_scores')) {
+            $this->db->where('game_id', (int) $game_id)
+                ->where('student_session_id', (int) $student_session_id)
+                ->delete('game_scores');
+        }
+
+        if ($this->db->table_exists('game_attempts')) {
+            $this->db->where('game_id', (int) $game_id)
+                ->where('student_session_id', (int) $student_session_id)
+                ->delete('game_attempts');
+        }
+
+        if ($this->db->table_exists('game_achievements')) {
+            $this->db->where('game_id', (int) $game_id)
+                ->where('student_session_id', (int) $student_session_id)
+                ->delete('game_achievements');
+        }
+
+        if ($this->db->table_exists('game_leaderboard_cache')) {
+            $this->db->where('game_id', (int) $game_id)
+                ->where('student_session_id', (int) $student_session_id)
+                ->delete('game_leaderboard_cache');
+        }
+
+        $this->db->trans_complete();
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return false;
+        }
+
+        $class_id   = !empty($participant_row['class_id']) ? (int) $participant_row['class_id'] : null;
+        $section_id = !empty($participant_row['section_id']) ? (int) $participant_row['section_id'] : null;
+        $this->rebuildLeaderboard(array(
+            'session_id' => $game['session_id'],
+            'game_id'    => $game_id,
+            'class_id'   => $class_id,
+            'section_id' => $section_id,
+        ));
+
+        return true;
     }
 
     private function deleteRecord($table, $id, $label)
@@ -2050,12 +2697,16 @@ class Games_model extends MY_Model
             $rows[$index]['total_points']      = $total_points;
             $rows[$index]['level']             = $level['level'];
             $rows[$index]['level_label']       = $level['level_label'];
+            $rows[$index]['level_number_label']= $level['level_number_label'];
             $rows[$index]['level_tier']        = $level['level_tier'];
+            $rows[$index]['rank_title']        = $level['rank_title'];
+            $rows[$index]['rank_icon']         = $level['rank_icon'];
             $rows[$index]['next_level']        = $level['next_level'];
+            $rows[$index]['next_rank_title']   = $level['next_rank_title'];
             $rows[$index]['points_to_next']    = $level['points_to_next'];
             $rows[$index]['progress_percent']  = $level['progress_percent'];
             $rows[$index]['progress_label']    = $level['progress_label'];
-            $rows[$index]['level_badge']       = $level['level_label'];
+            $rows[$index]['level_badge']       = $level['rank_title'];
             $rows[$index]['level_progress']    = $level['progress_percent'];
         }
 
@@ -2078,15 +2729,24 @@ class Games_model extends MY_Model
             return array();
         }
 
-        $this->db->select('student_session_id, COALESCE(SUM(points), 0) as total_points')
-            ->from('game_scores')
-            ->where('session_id', $session_id);
+        $sql = 'SELECT score_by_game.student_session_id, COALESCE(SUM(score_by_game.best_points), 0) as total_points
+                FROM (
+                    SELECT student_session_id, game_id, MAX(points) as best_points
+                    FROM game_scores
+                    WHERE session_id = ?';
+        $params = array($session_id);
 
         if (!empty($student_session_ids)) {
-            $this->db->where_in('student_session_id', array_values(array_unique(array_map('intval', $student_session_ids))));
+            $student_session_ids = array_values(array_unique(array_map('intval', $student_session_ids)));
+            $sql .= ' AND student_session_id IN (' . implode(',', array_fill(0, count($student_session_ids), '?')) . ')';
+            $params = array_merge($params, $student_session_ids);
         }
 
-        $rows   = $this->db->group_by('student_session_id')->get()->result_array();
+        $sql .= ' GROUP BY student_session_id, game_id
+                ) score_by_game
+                GROUP BY score_by_game.student_session_id';
+
+        $rows   = $this->db->query($sql, $params)->result_array();
         $totals = array();
         foreach ($rows as $row) {
             $totals[(int) $row['student_session_id']] = (float) $row['total_points'];
@@ -2118,11 +2778,15 @@ class Games_model extends MY_Model
             return array();
         }
 
-        $sql = 'SELECT student_session.id as student_session_id, students.admission_no, students.firstname, students.middlename, students.lastname, COALESCE(SUM(game_scores.points), 0) as total_points
+        $sql = 'SELECT student_session.id as student_session_id, students.admission_no, students.firstname, students.middlename, students.lastname, COALESCE(SUM(score_by_game.best_points), 0) as total_points
                 FROM student_session
                 INNER JOIN students ON students.id = student_session.student_id
-                LEFT JOIN game_scores ON game_scores.student_session_id = student_session.id
-                    AND game_scores.session_id = student_session.session_id
+                LEFT JOIN (
+                    SELECT student_session_id, session_id, game_id, MAX(points) as best_points
+                    FROM game_scores
+                    GROUP BY student_session_id, session_id, game_id
+                ) score_by_game ON score_by_game.student_session_id = student_session.id
+                    AND score_by_game.session_id = student_session.session_id
                 WHERE student_session.session_id = ?
                     AND student_session.class_id = ?
                     AND student_session.section_id = ?

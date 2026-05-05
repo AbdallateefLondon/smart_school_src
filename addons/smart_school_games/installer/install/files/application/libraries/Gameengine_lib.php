@@ -64,6 +64,31 @@ class Gameengine_lib
         );
     }
 
+    public function buildAttemptReview($challenge, $raw_result)
+    {
+        if (is_string($raw_result)) {
+            $raw_result = json_decode($raw_result, true);
+        }
+
+        if (!is_array($raw_result)) {
+            $raw_result = array();
+        }
+
+        if (empty($challenge['questions']) || !is_array($challenge['questions'])) {
+            return array(
+                'score'         => isset($raw_result['score']) ? (float) $raw_result['score'] : 0,
+                'max_score'     => isset($raw_result['max_score']) ? (float) $raw_result['max_score'] : 0,
+                'percentage'    => isset($raw_result['percentage']) ? (float) $raw_result['percentage'] : 0,
+                'points'        => isset($raw_result['points']) ? (float) $raw_result['points'] : 0,
+                'correct_count' => isset($raw_result['correct']) ? (int) $raw_result['correct'] : 0,
+                'total_count'   => isset($raw_result['total']) ? (int) $raw_result['total'] : 0,
+                'details'       => array(),
+            );
+        }
+
+        return $this->calculateQuestionScore($challenge['questions'], $raw_result);
+    }
+
     private function calculateQuestionScore($questions, $raw_result)
     {
         $answers       = isset($raw_result['answers']) && is_array($raw_result['answers']) ? $raw_result['answers'] : array();
@@ -71,6 +96,7 @@ class Gameengine_lib
         $total_count   = 0;
         $points        = 0;
         $max_points    = 0;
+        $details       = array();
 
         foreach ($questions as $question) {
             if ((int) $question['is_active'] !== 1) {
@@ -81,11 +107,27 @@ class Gameengine_lib
             $question_points = isset($question['points']) ? (float) $question['points'] : 1;
             $max_points += $question_points;
             $answer = isset($answers[$question['id']]) ? $answers[$question['id']] : null;
+            $is_correct = $this->isQuestionAnswerCorrect($question, $answer);
+            $earned_points = 0;
 
-            if ($this->isQuestionAnswerCorrect($question, $answer)) {
+            if ($is_correct) {
                 $correct_count++;
                 $points += $question_points;
+                $earned_points = $question_points;
             }
+
+            $details[] = array(
+                'question_id'      => (int) $question['id'],
+                'question_text'    => isset($question['question_text']) ? $question['question_text'] : '',
+                'question_type'    => isset($question['question_type']) ? $question['question_type'] : 'mcq',
+                'points'           => round($question_points, 2),
+                'earned_points'    => round($earned_points, 2),
+                'is_correct'       => $is_correct ? 1 : 0,
+                'student_answer'   => $this->reviewAnswerValue($question, $answer),
+                'correct_answer'   => $this->reviewExpectedValue($question),
+                'explanation'      => isset($question['explanation']) ? $question['explanation'] : '',
+                'was_answered'     => $this->wasAnswerProvided($answer) ? 1 : 0,
+            );
         }
 
         $percentage = $max_points > 0 ? round(($points / $max_points) * 100, 2) : 0;
@@ -95,6 +137,9 @@ class Gameengine_lib
             'max_score'  => $total_count,
             'percentage' => $percentage,
             'points'     => round($points, 2),
+            'correct_count' => $correct_count,
+            'total_count'   => $total_count,
+            'details'       => $details,
         );
     }
 
@@ -103,7 +148,11 @@ class Gameengine_lib
         $type = isset($question['question_type']) ? $question['question_type'] : 'mcq';
         $interaction = $this->decodeInteraction($question);
 
-        if ($type === 'mcq' || $type === 'image_choice' || $type === 'true_false') {
+        if ($type === 'mcq' || $type === 'image_choice') {
+            return $this->normalizeChoiceAnswers($answer) === $this->normalizeChoiceAnswers($this->expectedChoiceAnswers($question, $interaction));
+        }
+
+        if ($type === 'true_false') {
             return strtolower(trim((string) $answer)) === strtolower(trim((string) $question['correct_answer']));
         }
 
@@ -126,10 +175,123 @@ class Gameengine_lib
         }
 
         if ($type === 'flashcard') {
-            return !empty($answer['completed']) || $answer === 'completed' || $answer === true || $answer === '1';
+            $expected_pairs = !empty($interaction['pairs']) && is_array($interaction['pairs']) ? $interaction['pairs'] : $this->expectedFlashcardPairs($question);
+            $required_count = count($expected_pairs);
+            $matched_count = 0;
+
+            if (is_array($answer)) {
+                if (isset($answer['matched_count'])) {
+                    $matched_count = (int) $answer['matched_count'];
+                } elseif (!empty($answer['matched_pairs']) && is_array($answer['matched_pairs'])) {
+                    $matched_count = count($answer['matched_pairs']);
+                } elseif (!empty($answer['completed'])) {
+                    $matched_count = $required_count;
+                }
+            } elseif (!empty($answer) && ($answer === 'completed' || $answer === true || $answer === '1')) {
+                $matched_count = $required_count;
+            }
+
+            return $required_count > 0 && $matched_count >= $required_count;
         }
 
         return false;
+    }
+
+    private function wasAnswerProvided($answer)
+    {
+        if (is_array($answer)) {
+            foreach ($answer as $value) {
+                if ($this->wasAnswerProvided($value)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        if (is_bool($answer)) {
+            return true;
+        }
+
+        return trim((string) $answer) !== '';
+    }
+
+    private function reviewAnswerValue($question, $answer)
+    {
+        $type = isset($question['question_type']) ? $question['question_type'] : 'mcq';
+        $interaction = $this->decodeInteraction($question);
+
+        if ($type === 'matching') {
+            return is_array($answer) ? array_values($answer) : array();
+        }
+
+        if ($type === 'mcq' || $type === 'image_choice') {
+            return $this->normalizeChoiceAnswers($answer);
+        }
+
+        if ($type === 'drag_drop' || $type === 'word_arrangement' || $type === 'sentence_ordering' || $type === 'sequencing') {
+            return is_array($answer) ? array_values($answer) : $this->splitOrderAnswer((string) $answer, $type);
+        }
+
+        if ($type === 'flashcard') {
+            if (!is_array($answer)) {
+                return !empty($answer) ? array('Completed all pairs') : array();
+            }
+
+            $matched_count = isset($answer['matched_count']) ? (int) $answer['matched_count'] : (!empty($answer['matched_pairs']) && is_array($answer['matched_pairs']) ? count($answer['matched_pairs']) : 0);
+            $total_pairs   = isset($answer['total_pairs']) ? (int) $answer['total_pairs'] : 0;
+            $summary       = array();
+            if ($total_pairs > 0) {
+                $summary[] = 'Matched pairs: ' . $matched_count . ' / ' . $total_pairs;
+            }
+            if (!empty($answer['completed'])) {
+                $summary[] = 'Completed all pairs';
+            }
+
+            if (empty($summary) && $matched_count > 0) {
+                $summary[] = 'Matched pairs: ' . $matched_count;
+            }
+
+            return !empty($summary) ? $summary : array();
+        }
+
+        if ($type === 'fill_blank_drag') {
+            return is_array($answer) ? implode(', ', $answer) : (string) $answer;
+        }
+
+        return is_array($answer) ? json_encode($answer) : (string) $answer;
+    }
+
+    private function reviewExpectedValue($question)
+    {
+        $type = isset($question['question_type']) ? $question['question_type'] : 'mcq';
+        $interaction = $this->decodeInteraction($question);
+
+        if ($type === 'matching') {
+            if (!empty($interaction['pairs']) && is_array($interaction['pairs'])) {
+                return array_values($interaction['pairs']);
+            }
+
+            $expected = !empty($question['correct_json']) ? json_decode($question['correct_json'], true) : array();
+            return !empty($expected['pairs']) && is_array($expected['pairs']) ? array_values($expected['pairs']) : array();
+        }
+
+        if ($type === 'mcq' || $type === 'image_choice') {
+            return $this->expectedChoiceAnswers($question, $interaction);
+        }
+
+        if ($type === 'drag_drop' || $type === 'word_arrangement' || $type === 'sentence_ordering' || $type === 'sequencing') {
+            if (!empty($interaction['correct_order']) && is_array($interaction['correct_order'])) {
+                return array_values($interaction['correct_order']);
+            }
+
+            return $this->splitOrderAnswer(isset($question['correct_answer']) ? $question['correct_answer'] : '', $type);
+        }
+
+        if ($type === 'flashcard') {
+            return $this->expectedFlashcardPairs($question);
+        }
+
+        return isset($question['correct_answer']) ? $question['correct_answer'] : '';
     }
 
     private function decodeInteraction($question)
@@ -194,6 +356,69 @@ class Gameengine_lib
         }
 
         return $out;
+    }
+
+    private function expectedChoiceAnswers($question, $interaction = array())
+    {
+        if (!empty($interaction['correct']) && is_array($interaction['correct'])) {
+            return $this->normalizeChoiceAnswers($interaction['correct']);
+        }
+
+        if (!empty($question['correct_json'])) {
+            $decoded = json_decode($question['correct_json'], true);
+            if (!empty($decoded['correct']) && is_array($decoded['correct'])) {
+                return $this->normalizeChoiceAnswers($decoded['correct']);
+            }
+        }
+
+        return $this->normalizeChoiceAnswers(isset($question['correct_answer']) ? preg_split('/[\|,\n]+/', (string) $question['correct_answer']) : array());
+    }
+
+    private function normalizeChoiceAnswers($answers)
+    {
+        if (!is_array($answers)) {
+            $answers = trim((string) $answers) === '' ? array() : preg_split('/[\|,\n]+/', (string) $answers);
+        }
+
+        $normalized = array();
+        foreach ((array) $answers as $answer) {
+            $answer = strtoupper(trim((string) $answer));
+            if ($answer !== '') {
+                $normalized[] = $answer;
+            }
+        }
+
+        $normalized = array_values(array_unique($normalized));
+        sort($normalized);
+        return $normalized;
+    }
+
+    private function expectedFlashcardPairs($question)
+    {
+        $interaction = $this->decodeInteraction($question);
+        if (!empty($interaction['pairs']) && is_array($interaction['pairs'])) {
+            return array_values($interaction['pairs']);
+        }
+
+        if (!empty($question['correct_json'])) {
+            $decoded = json_decode($question['correct_json'], true);
+            if (!empty($decoded['pairs']) && is_array($decoded['pairs'])) {
+                return array_values($decoded['pairs']);
+            }
+        }
+
+        $legacy_answer = isset($question['correct_answer']) ? trim((string) $question['correct_answer']) : '';
+        if ($legacy_answer !== '') {
+            return array(
+                array(
+                    'left'        => isset($question['question_text']) ? $question['question_text'] : '',
+                    'right'       => $legacy_answer,
+                    'right_media' => '',
+                ),
+            );
+        }
+
+        return array();
     }
 
     public function validateAttempt($challenge, $attempt_count, $started_at = null, $submitted_at = null, $duration_seconds = null)

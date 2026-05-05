@@ -296,6 +296,19 @@ class Report extends Admin_Controller
         $this->load->view('reports/betweenDate');
     }
 
+    private function gamesReportFilters()
+    {
+        $this->load->model('games_model');
+
+        return array(
+            'session_id'    => $this->input->get_post('session_id') ?: $this->games_model->getCurrentSessionId(),
+            'class_id'      => $this->input->get_post('class_id'),
+            'section_id'    => $this->input->get_post('section_id'),
+            'game_type_id'  => $this->input->get_post('game_type_id'),
+            'game_id'       => $this->input->get_post('game_id'),
+        );
+    }
+
     public function class_subject()
     {
         $this->session->set_userdata('top_menu', 'Reports');
@@ -677,6 +690,116 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
         $this->load->view('layout/header', $data);
         $this->load->view('reports/onlineexamrank', $data);
         $this->load->view('layout/footer', $data);
+    }
+
+    public function games()
+    {
+        if (!$this->rbac->hasPrivilege('game_report', 'can_view')) {
+            access_denied();
+        }
+
+        $this->load->model('games_model');
+        $this->session->set_userdata('top_menu', 'Reports');
+        $this->session->set_userdata('sub_menu', 'Reports/online_examinations');
+        $this->session->set_userdata('subsub_menu', 'Reports/online_examinations/games');
+
+        $options = $this->games_model->getReportFilterOptions();
+        $data = array(
+            'title'           => 'Games Report',
+            'class_sections'  => $options['class_sections'],
+            'game_types'      => $options['game_types'],
+            'initial_filters' => array(
+                'class_id'     => $this->input->get('class_id'),
+                'section_id'   => $this->input->get('section_id'),
+                'game_type_id' => $this->input->get('game_type_id'),
+                'game_id'      => $this->input->get('game_id'),
+            ),
+        );
+
+        $this->load->view('layout/header', $data);
+        $this->load->view('reports/games', $data);
+        $this->load->view('layout/footer', $data);
+    }
+
+    public function gamesreportgames()
+    {
+        if (!$this->rbac->hasPrivilege('game_report', 'can_view')) {
+            access_denied();
+        }
+
+        $this->load->model('games_model');
+        $filters = $this->gamesReportFilters();
+        if (empty($filters['class_id']) || empty($filters['section_id']) || empty($filters['game_type_id'])) {
+            $this->output->set_content_type('application/json')->set_output(json_encode(array('status' => true, 'data' => array())));
+            return;
+        }
+
+        $payload = array('status' => true, 'data' => $this->games_model->getReportGames($filters));
+        $this->output->set_content_type('application/json')->set_output(json_encode($payload));
+    }
+
+    public function gamesreportdata()
+    {
+        if (!$this->rbac->hasPrivilege('game_report', 'can_view')) {
+            access_denied();
+        }
+
+        $this->load->model('games_model');
+        $filters = $this->gamesReportFilters();
+        if (empty($filters['class_id']) || empty($filters['section_id']) || empty($filters['game_type_id']) || empty($filters['game_id'])) {
+            $payload = array(
+                'status'  => false,
+                'message' => 'Select class, section, game type, and game.',
+                'data'    => array(),
+            );
+            $this->output->set_content_type('application/json')->set_output(json_encode($payload));
+            return;
+        }
+
+        if (!$this->games_model->currentStaffCanManageClassSection($filters['class_id'], $filters['section_id'], $filters['session_id'])) {
+            access_denied();
+        }
+
+        $game = $this->games_model->getGame($filters['game_id']);
+        if (empty($game) || (int) $game['game_type_id'] !== (int) $filters['game_type_id']) {
+            $payload = array('status' => false, 'message' => 'Invalid game selection.', 'data' => array());
+            $this->output->set_content_type('application/json')->set_output(json_encode($payload));
+            return;
+        }
+
+        $assigned_games = $this->games_model->getReportGames($filters);
+        $assigned_ids = array_map('intval', array_column($assigned_games, 'id'));
+        if (!in_array((int) $filters['game_id'], $assigned_ids, true)) {
+            $payload = array('status' => false, 'message' => 'This game is not assigned to the selected class and section.', 'data' => array());
+            $this->output->set_content_type('application/json')->set_output(json_encode($payload));
+            return;
+        }
+
+        $payload = array('status' => true, 'data' => $this->games_model->getGameReportData($filters));
+        $this->output->set_content_type('application/json')->set_output(json_encode($payload));
+    }
+
+    public function gamestudentresult()
+    {
+        if (!$this->rbac->hasPrivilege('game_report', 'can_view')) {
+            access_denied();
+        }
+
+        $this->load->model('games_model');
+        $game_id = (int) $this->input->post('game_id');
+        $student_session_id = (int) $this->input->post('student_session_id');
+        $result = $this->games_model->getGameStudentResult($game_id, $student_session_id);
+
+        if (empty($result['game']) || empty($result['student']) || !$this->games_model->currentStaffCanManageClassSection($result['student']['class_id'], $result['student']['section_id'], $result['game']['session_id'])) {
+            access_denied();
+        }
+
+        $print = $this->input->post('print');
+        $view = !empty($print) ? 'reports/_game_student_result_print' : 'reports/_game_student_result';
+        $html = $this->load->view($view, $result, true);
+
+        $payload = array('status' => 1, 'result' => $html);
+        $this->output->set_content_type('application/json')->set_output(json_encode($payload));
     }
 
     public function inventorystock()

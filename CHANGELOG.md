@@ -1,39 +1,50 @@
 # Changelog
 
-## v1.2
+## v1.3
 
-This release packages the Educational Games system as a production-ready Smart School addon release branch with corrected lifecycle behavior and full release documentation.
+### Product and workflow upgrades
 
-### Fixed
+- rebuilt Games management closer to Smart School Online Exam behavior
+- added upcoming / closed lifecycle handling
+- added assignment flow for class -> section -> selected students
+- integrated Games reporting into the main Reports area
+- added student result drill-down and printable report flow
 
-- addon uninstall state now resets correctly in `addons`
-- Smart School no longer continues to show the Games addon as installed after uninstall
-- install SQL now matches the actual Smart School schema in this deployment
-- installer no longer depends on a nonexistent `modules` table
-- installer no longer uses nonexistent `permission_group.sort_order`
-- sidebar menu install SQL no longer fails due to column/value mismatch
-- addon SQL runner now reports post-loop SQL errors instead of falsely showing success
-- install now properly creates Games menu, permissions, and operational tables
-- reinstall works after uninstall
+### Scheduling and visibility
 
-### Included
+- aligned time parsing and runtime availability with Smart School datetime handling
+- fixed incorrect saved date/time values
+- fixed edit roundtrip so saved times stay loaded
+- fixed timezone-sensitive access so games become available at the intended school time
 
-- complete addon package source
-- install zip
-- update zip
-- installation guide
-- troubleshooting guide
-- developer notes
-- versioned `v1.2` addon metadata and updater path
+### Results and attempts
 
-### Preserved
+- attempts are now consumed when the student enters the game
+- open attempts resume correctly instead of allowing attempt bypass
+- submit flow redirects students back to the Games Library
+- submit confirmation now shows answered / unanswered counts
+- result popup behavior is teacher-configurable
+- hidden historical scores become visible if publishing is enabled later
+- progression now uses the best score per game instead of summing every attempt
 
-- session-aware gameplay model
-- student portal integration
-- Games reports flow
-- simulation library flow
-- theme compatibility support
+### Assignment and data integrity
 
-## v1.1
+- unassigning a student now removes that student’s game attempts, scores, achievements, and leaderboard history for that game
+- reassigning the same student starts them with a clean game state
+- editing a game no longer reinterprets earlier student results
 
-The previous package established the addon structure and initial install/update artifacts, but it still had lifecycle and installer integration issues that were corrected in `v1.2`.
+### UI and UX
+
+- removed pre-start question preview from the student game details page
+- removed gameplay sidebar distractions such as My Scores, My Progress, and Leaderboard from the active play screen
+- improved Create Game flow and template selection
+- expanded simulation library to a larger fixed educational lab set
+- replaced generic rank display with combined academic ladder labels such as `Level 1 - Explorer`
+- removed `Recent Achievements` from the teacher Game Details page so reports remain the single source for that data
+
+### Addon lifecycle and packaging
+
+- fixed uninstall state reset so Smart School returns the addon to `Install` state after uninstall
+- fixed install-success-without-visible-menu failure by correcting installer SQL integration
+- added shared core lifecycle compatibility files to the addon package
+- added full final v1.3 install/update/manual/troubleshooting documentation
