@@ -57,11 +57,15 @@ for ($i = count($flashcard_pairs); $i < 3; $i++) {
     $flashcard_pairs[] = array('left' => '', 'right' => '', 'right_media' => '');
 }
 $flashcard_preview_seconds = !empty($interaction['preview_seconds']) ? (int) $interaction['preview_seconds'] : 3;
+$descriptive_word_limit = !empty($interaction['word_limit']) ? (int) $interaction['word_limit'] : 0;
+$descriptive_guidance = !empty($interaction['answer_guidance']) ? $interaction['answer_guidance'] : '';
+$descriptive_placeholder = !empty($interaction['placeholder']) ? $interaction['placeholder'] : '';
+$descriptive_allow_attachment = !empty($interaction['allow_attachment']) ? 1 : 0;
 ?>
 <div class="content-wrapper games-theme">
 <?php $this->load->view('games/theme_css'); ?>
     <section class="content-header">
-        <h1><i class="fa fa-question-circle"></i> Manage Questions</h1>
+        <h1><i class="fa fa-question-circle"></i> Manage Quiz Questions</h1>
     </section>
     <section class="content">
         <?php echo $this->session->flashdata('msg'); ?>
@@ -94,6 +98,7 @@ $flashcard_preview_seconds = !empty($interaction['preview_seconds']) ? (int) $in
                                     <option value="sequencing" <?php echo $question_type === 'sequencing' ? 'selected' : ''; ?>>Sequencing / Timeline</option>
                                     <option value="matching" <?php echo $question_type === 'matching' ? 'selected' : ''; ?>>Matching</option>
                                     <option value="flashcard" <?php echo $question_type === 'flashcard' ? 'selected' : ''; ?>>Flashcard</option>
+                                    <option value="descriptive" <?php echo $question_type === 'descriptive' ? 'selected' : ''; ?>>Descriptive</option>
                                 </select>
                             </div>
                             <div class="form-group">
@@ -248,6 +253,33 @@ $flashcard_preview_seconds = !empty($interaction['preview_seconds']) ? (int) $in
                                 </div>
                             </div>
 
+                            <div class="question-panel" data-type="descriptive">
+                                <div class="form-group">
+                                    <label>Answer Guidance</label>
+                                    <textarea name="descriptive_guidance" class="form-control" rows="2" placeholder="Optional answer guidance for students"><?php echo html_escape($descriptive_guidance); ?></textarea>
+                                    <p class="text-muted small">Add writing expectations, answer structure hints, or academic instructions.</p>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group col-md-6">
+                                        <label>Word Limit</label>
+                                        <input type="number" min="0" name="descriptive_word_limit" class="form-control" value="<?php echo html_escape($descriptive_word_limit); ?>">
+                                        <p class="text-muted small">Optional. Set 0 to allow any length.</p>
+                                    </div>
+                                    <div class="form-group col-md-6">
+                                        <label>Answer Box Placeholder</label>
+                                        <input type="text" name="descriptive_placeholder" class="form-control" value="<?php echo html_escape($descriptive_placeholder); ?>" placeholder="Write your answer here">
+                                    </div>
+                                </div>
+                                <div class="checkbox">
+                                    <label>
+                                        <input type="checkbox" name="descriptive_allow_attachment" value="1" <?php echo !empty($descriptive_allow_attachment) ? 'checked' : ''; ?>>
+                                        Allow students to upload one supporting file for this answer
+                                    </label>
+                                </div>
+                                <p class="text-muted small">When enabled, student uploads follow the platform file type and size rules from File Settings.</p>
+                                <p class="text-muted small">Descriptive answers are saved with the quiz attempt and reviewed manually by the teacher before final publishing.</p>
+                            </div>
+
                             <div class="row">
                                 <div class="form-group col-md-6">
                                     <label>Points</label>
@@ -278,7 +310,7 @@ $flashcard_preview_seconds = !empty($interaction['preview_seconds']) ? (int) $in
                     <div class="box-header ptbnull">
                         <h3 class="box-title titlefix"><?php echo html_escape($game['title']); ?></h3>
                         <div class="box-tools pull-right">
-                            <a href="<?php echo site_url('admin/games/view/' . (int) $game['id']); ?>" class="btn btn-default btn-sm">Game Details</a>
+                            <a href="<?php echo site_url('admin/games/view/' . (int) $game['id']); ?>" class="btn btn-default btn-sm">Quiz Details</a>
                         </div>
                     </div>
                     <div class="box-body table-responsive">

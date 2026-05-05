@@ -22,6 +22,17 @@ $format_answer = function ($value) use (&$format_answer) {
     $value = trim((string) $value);
     return $value === '' ? '<span class="text-muted">No answer</span>' : nl2br(html_escape($value));
 };
+$render_descriptive_answer = function ($detail) {
+    $html = trim((string) (isset($detail['student_answer']) ? $detail['student_answer'] : ''));
+    if ($html === '') {
+        $html = '<span class="text-muted">No answer</span>';
+    }
+    if (!empty($detail['student_answer_attachment']) && is_array($detail['student_answer_attachment']) && !empty($detail['student_answer_attachment']['path'])) {
+        $label = !empty($detail['student_answer_attachment']['name']) ? $detail['student_answer_attachment']['name'] : basename($detail['student_answer_attachment']['path']);
+        $html .= '<div class="small text-muted mt-5"><strong>Attachment:</strong> <a href="' . html_escape(base_url($detail['student_answer_attachment']['path'])) . '" target="_blank" rel="noopener">' . html_escape($label) . '</a></div>';
+    }
+    return $html;
+};
 ?>
 <div class="game-result-review">
     <div class="row">
@@ -38,8 +49,34 @@ $format_answer = function ($value) use (&$format_answer) {
     </div>
 
     <?php if (empty($attempts)) { ?>
-        <div class="alert alert-info">This student has not submitted any attempt for this game.</div>
+            <div class="alert alert-info">This student has not submitted any attempt for this quiz.</div>
     <?php } else { ?>
+        <div class="row game-result-summary">
+            <div class="col-sm-3">
+                <div class="summary-box">
+                    <span class="summary-label">Attempts</span>
+                    <strong><?php echo (int) $overall_summary['attempts_count']; ?></strong>
+                </div>
+            </div>
+            <div class="col-sm-3">
+                <div class="summary-box">
+                    <span class="summary-label">Best Percentage</span>
+                    <strong><?php echo $overall_summary['best_percentage'] === null ? '--' : html_escape($overall_summary['best_percentage']) . '%'; ?></strong>
+                </div>
+            </div>
+            <div class="col-sm-3">
+                <div class="summary-box">
+                    <span class="summary-label">Average Percentage</span>
+                    <strong><?php echo $overall_summary['average_percentage'] === null ? '--' : html_escape($overall_summary['average_percentage']) . '%'; ?></strong>
+                </div>
+            </div>
+            <div class="col-sm-3">
+                <div class="summary-box">
+                    <span class="summary-label">Best Score / Points</span>
+                    <strong><?php echo $overall_summary['best_score'] === null ? '--' : html_escape($overall_summary['best_score']); ?> / <?php echo $overall_summary['best_points'] === null ? '--' : html_escape($overall_summary['best_points']); ?></strong>
+                </div>
+            </div>
+        </div>
         <?php foreach ($attempts as $attempt) { ?>
             <div class="panel panel-default">
                 <div class="panel-heading">
@@ -57,7 +94,7 @@ $format_answer = function ($value) use (&$format_answer) {
                         <div class="col-sm-3"><strong>Started:</strong> <?php echo html_escape($attempt['started_at']); ?></div>
                         <div class="col-sm-3"><strong>Submitted:</strong> <?php echo html_escape($attempt['submitted_at']); ?></div>
                         <div class="col-sm-3"><strong>Duration:</strong> <?php echo html_escape($attempt['duration_seconds']); ?> sec</div>
-                        <div class="col-sm-3"><strong>Status:</strong> <?php echo html_escape($attempt['status']); ?></div>
+                        <div class="col-sm-3"><strong>Status:</strong> <?php echo html_escape($attempt['status']); ?><br><strong>Percentage:</strong> <?php echo html_escape($attempt['percentage']); ?>%</div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-bordered table-striped">
@@ -82,13 +119,38 @@ $format_answer = function ($value) use (&$format_answer) {
                                                 <div class="small text-muted mt-5"><?php echo nl2br(html_escape($detail['explanation'])); ?></div>
                                             <?php } ?>
                                         </td>
-                                        <td><?php echo $format_answer($detail['student_answer']); ?></td>
-                                        <td><?php echo $format_answer($detail['correct_answer']); ?></td>
+                                        <td>
+                                            <?php if ($detail['question_type'] === 'descriptive') { ?>
+                                                <?php echo $render_descriptive_answer($detail); ?>
+                                            <?php } else { ?>
+                                                <?php echo $format_answer($detail['student_answer']); ?>
+                                            <?php } ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($detail['question_type'] === 'descriptive') { ?>
+                                                <span class="text-muted">Teacher evaluation</span>
+                                            <?php } else { ?>
+                                                <?php echo $format_answer($detail['correct_answer']); ?>
+                                            <?php } ?>
+                                        </td>
                                         <td><?php echo html_escape($detail['earned_points']); ?> / <?php echo html_escape($detail['points']); ?></td>
                                         <td>
-                                            <span class="label <?php echo !empty($detail['is_correct']) ? 'label-success' : (!empty($detail['was_answered']) ? 'label-danger' : 'label-default'); ?>">
-                                                <?php echo !empty($detail['is_correct']) ? 'Correct' : (!empty($detail['was_answered']) ? 'Wrong' : 'Missed'); ?>
-                                            </span>
+                                            <?php if ($detail['question_type'] === 'descriptive') { ?>
+                                                <?php
+                                                $eval_status = !empty($detail['evaluation_status']) ? $detail['evaluation_status'] : 'pending';
+                                                $eval_class = $eval_status === 'evaluated' ? 'label-success' : 'label-warning';
+                                                ?>
+                                                <span class="label <?php echo $eval_class; ?>">
+                                                    <?php echo html_escape(ucwords(str_replace('_', ' ', $eval_status))); ?>
+                                                </span>
+                                                <?php if (!empty($detail['teacher_remark'])) { ?>
+                                                    <div class="small text-muted mt-5"><strong>Teacher Remark:</strong> <?php echo nl2br(html_escape($detail['teacher_remark'])); ?></div>
+                                                <?php } ?>
+                                            <?php } else { ?>
+                                                <span class="label <?php echo !empty($detail['is_correct']) ? 'label-success' : (!empty($detail['was_answered']) ? 'label-danger' : 'label-default'); ?>">
+                                                    <?php echo !empty($detail['is_correct']) ? 'Correct' : (!empty($detail['was_answered']) ? 'Wrong' : 'Missed'); ?>
+                                                </span>
+                                            <?php } ?>
                                         </td>
                                     </tr>
                                 <?php } ?>
@@ -105,4 +167,22 @@ $format_answer = function ($value) use (&$format_answer) {
 .game-result-review .mb-10 { margin-bottom: 10px; }
 .game-result-review .mt-5 { margin-top: 5px; }
 .game-result-review .pl-20 { padding-left: 20px; margin-bottom: 0; }
+.game-result-review .game-result-summary { margin-bottom: 15px; }
+.game-result-review .summary-box {
+    background: #f7f7f7;
+    border: 1px solid #e3e3e3;
+    border-radius: 4px;
+    min-height: 82px;
+    padding: 12px;
+}
+.game-result-review .summary-label {
+    color: #777;
+    display: block;
+    font-size: 12px;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+}
+.game-result-review .summary-box strong {
+    font-size: 18px;
+}
 </style>

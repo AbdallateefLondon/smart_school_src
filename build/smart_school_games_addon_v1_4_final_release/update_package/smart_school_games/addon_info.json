@@ -1,0 +1,24 @@
+{
+  "product_id": "70011001",
+  "name": "Smart School Quiz System",
+  "installation_by": "NULL",
+  "version": "1.4",
+  "description": "Smart School Quiz System addon with Online Exam-style scheduling, assignment, descriptive evaluation, reporting, publishing controls, RBAC, and simulation library support.",
+  "version_list": [
+    {
+      "version": "1.2",
+      "folder_path": "./addons/smart_school_games/updater/v1_2",
+      "sort_description": "Smart School Quiz System updater v1.2"
+    },
+    {
+      "version": "1.3",
+      "folder_path": "./addons/smart_school_games/updater/v1_3",
+      "sort_description": "Smart School Quiz System updater v1.3"
+    },
+    {
+      "version": "1.4",
+      "folder_path": "./addons/smart_school_games/updater/v1_4",
+      "sort_description": "Smart School Quiz System updater v1.4"
+    }
+  ]
+}

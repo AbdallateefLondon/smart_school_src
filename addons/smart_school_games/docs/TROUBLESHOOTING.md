@@ -1,6 +1,6 @@
 # Troubleshooting Guide
 
-This guide documents the major issues found during the Games addon build and how to diagnose them.
+This guide covers the main addon lifecycle and Quiz workflow issues that were solved during development and testing.
 
 ## 1. Addon still shows as installed after uninstall
 
@@ -8,10 +8,6 @@ This guide documents the major issues found during the Games addon build and how
 
 - Addons page still shows `Uninstall`
 - reinstall is blocked
-
-### Cause
-
-Smart School can leave addon state in the `addons` table instead of clearing install state properly.
 
 ### Check
 
@@ -27,136 +23,124 @@ Smart School can leave addon state in the `addons` table instead of clearing ins
 
 ### Fix
 
-This release includes the lifecycle compatibility update in:
+This release includes the corrected addon lifecycle handling in shared Smart School integration files. If another deployment still has the old core behavior, redeploy the addon’s shared integration files or follow `MANUAL_INSTALL.md`.
 
-- `application/controllers/admin/Addons.php`
-- `application/helpers/addon_helper.php`
-
-If another deployment still has the old core behavior, merge those files or use `MANUAL_INSTALL.md`.
-
-## 2. Install says success but Games menu does not appear
+## 2. Upload says success but install/update is rejected
 
 ### Symptom
 
-- install success message shown
-- sidebar menus missing
+- Addons menu says the zip is invalid
+- or shows the old update-zip validation error
 
-### Cause
+### Check
 
-Usually one of:
+- install zip root must contain `installer`
+- update zip root must contain `updater`
+- both roots must contain `addon_info.json`
 
-- installer SQL stopped on an error
-- menu rows were not inserted
-- permission rows were not inserted
-- addon manager masked the SQL failure
+### Fix
+
+Use the final release archives only. This `v1.4` bundle was rebuilt with clean install/update roots and validated again before delivery.
+
+## 3. Install says success but Quiz menu does not appear
 
 ### Check
 
 - `permission_group.short_code = 'games'`
-- `permission_category`
-- `roles_permissions`
-- `permission_student`
-- `sidebar_menus`
-- `sidebar_sub_menus`
+- `permission_category` rows exist
+- `roles_permissions` rows exist
+- `sidebar_menus.activate_menu = 'games'`
+- `sidebar_sub_menus` rows exist
 
 ### Fix
 
-This release ships corrected installer SQL and the hardened SQL error path via `addon_helper.php`.
+This usually means:
 
-## 3. Game stays Upcoming after scheduled time
+- installer SQL did not finish
+- the environment already had conflicting legacy rows
 
-### Symptom
+Re-run with a clean DB backup path or use the manual SQL checks in `MANUAL_INSTALL.md`.
 
-- game shows `Upcoming`
-- Enter button never appears
+## 4. Reports link remains after uninstall
 
 ### Cause
 
-Usually:
+Legacy report/menu rows or shared report UI files can leave a visible entry behind.
 
-- school timezone mismatch
-- runtime comparison not aligned with Smart School time handling
+### Fix
+
+This release includes improved uninstall SQL and report-menu gating. If an older environment still shows the report entry after uninstall, inspect:
+
+- `sidebar_menus`
+- `sidebar_sub_menus`
+- `permission_group`
+- `permission_category`
+
+## 5. Quiz stays Upcoming after the start time
 
 ### Check
 
 - `sch_settings.timezone`
-- challenge `start_at` / `end_at`
+- challenge `start_at`
+- challenge `end_at`
 - current platform time
 
 ### Fix
 
-Games v1.3 aligns runtime scheduling with the Smart School / Online Exam style. School timezone should also match the real school timezone.
+Quiz runtime is aligned with Smart School / Online Exam scheduling. If availability is still wrong, the school timezone is usually the first thing to verify.
 
-## 4. Hidden results never become visible later
+## 6. Hidden results never become visible later
 
 ### Symptom
 
-- student submitted while result publishing was off
-- teacher later enables publishing
-- old results still hidden
-
-### Cause
-
-Historical score rows were not synchronized after the publish flag changed.
+- student submitted while publishing was off
+- teacher enabled publishing later
+- old results stayed hidden
 
 ### Fix
 
-This release syncs existing stored score rows when publishing is enabled later. If needed, inspect:
+`v1.4` includes synchronized publication state and published timestamps for historical rows. Check:
 
 - `game_scores.is_published`
 - `game_scores.result_status`
 - `game_scores.published_at`
 
-## 5. Attempt count does not reduce correctly
-
-### Symptom
-
-- student starts a game
-- submit completes
-- attempts shown to student do not look reduced
+## 7. Attempts are consumed but no answers appear
 
 ### Cause
 
-Attempt counts can drift if counted from a mutable participant row instead of the stable Smart School identity.
+This was a submit-pipeline integrity issue.
 
 ### Fix
 
-v1.3 counts attempts using:
+`v1.4` makes answer persistence mandatory during submit. A failed answer-save path now rolls back instead of silently consuming the attempt.
 
-- `student_session_id`
-- `challenge_id`
-- `session_id`
+## 8. Descriptive answers show in reports but not in evaluation
 
-That is now the canonical attempt identity path.
+### Cause
 
-## 6. Student still sees old records after unassignment
-
-### Symptom
-
-- teacher unassigns a student
-- attempts or scores still appear
+This was caused by mismatched teacher filtering in the evaluation query.
 
 ### Fix
 
-v1.3 purges game participation records on unassignment:
+`v1.4` aligns the evaluation retrieval path with the stored descriptive answer rows so reports and evaluation see the same data source.
 
-- attempts
-- scores
-- achievements
-- leaderboard cache rows
-
-Reassignment starts fresh.
-
-## 7. Reports look empty or incomplete
+## 9. Teacher permissions do not behave correctly
 
 ### Check
 
-- assignment exists
-- selected class/section match the assigned cohort
-- game has attempts or published scores where required
-- report filters are fully selected
+- `roles_permissions`
+- `permission_category`
+- Teacher Restricted Mode in `School Settings > Miscellaneous`
 
-Remember:
+### Expected behavior
 
-- reports are filter-driven
-- student visibility and published-result visibility are different concerns
+- direct URLs must be blocked if permission is missing
+- if Teacher Restricted Mode is OFF, role permission is the main rule
+- if Teacher Restricted Mode is ON, class/section ownership restrictions apply
+
+## 10. Student still sees old records after unassignment
+
+### Fix
+
+`v1.4` removes the student’s game-specific attempts, scores, achievements, and cached ranking rows on unassignment so reassignment starts fresh.

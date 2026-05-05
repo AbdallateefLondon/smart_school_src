@@ -559,10 +559,10 @@ if ($role == 'student' || $role == 'parent') {
                         <?php if ($this->module_lib->hasModule('games') && $this->module_lib->hasActive('games') && $this->studentmodule_lib->hasActive('games')) {?>
                             <li class="treeview <?php echo set_Topmenu('Games'); ?>">
                                 <a href="#">
-                                    <i class="fa fa-gamepad ftlayer"></i> <span><?php echo ($this->lang->line('games') ? $this->lang->line('games') : 'Games'); ?></span> <i class="icon-chevron-left pull-right"></i>
+                                    <i class="fa fa-gamepad ftlayer"></i> <span><?php echo ($this->lang->line('quiz') ? $this->lang->line('quiz') : 'Quiz'); ?></span> <i class="icon-chevron-left pull-right"></i>
                                 </a>
                                 <ul class="treeview-menu">
-                                    <li class="<?php echo set_Submenu('user/games'); ?>"><a href="<?php echo base_url(); ?>user/games"><i class="icon-circle-small"></i><?php echo $this->lang->line('game_library'); ?></a></li>
+                                    <li class="<?php echo set_Submenu('user/games'); ?>"><a href="<?php echo base_url(); ?>user/games"><i class="icon-circle-small"></i><?php echo ($this->lang->line('game_library') ? $this->lang->line('game_library') : 'Quiz Library'); ?></a></li>
                                     <?php if (!$this->studentmodule_lib->hasModule('simulation_library') || $this->studentmodule_lib->hasActive('simulation_library')) {?>
                                         <li class="<?php echo set_Submenu('user/simulations'); ?>"><a href="<?php echo base_url(); ?>user/simulations"><i class="icon-circle-small"></i><?php echo ($this->lang->line('simulation_library') ? $this->lang->line('simulation_library') : 'Simulation Library'); ?></a></li>
                                     <?php }?>

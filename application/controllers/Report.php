@@ -16,7 +16,7 @@ class Report extends Admin_Controller
         $this->search_type        = $this->customlib->get_searchtype();
         $this->sch_setting_detail = $this->setting_model->getSetting();
         $this->load->library('media_storage');
-        
+
     }
 
     public function pdfStudentFeeRecord()
@@ -1002,7 +1002,7 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
         }
         $data['fields'] = $this->customfield_model->get_custom_fields('students', 1);
         $this->load->view('layout/header', $data);
-        $this->load->view('reports/student_profile', $data); 
+        $this->load->view('reports/student_profile', $data);
         $this->load->view('layout/footer', $data);
     }
 
@@ -1212,9 +1212,9 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
             $incomplete               = 0;
             $data['subject_name']     = "";
             $data['subject_complete'] = 0;
-            
+
             $subjectGroupSubjects     = $this->lessonplan_model->get_subjectNameBySubjectGroupSubjectId($_POST['subject_id']);
-             
+
             $subjectdata              = $this->subject_model->get($subjectGroupSubjects['subject_id']);
 
             $subject_details = $this->syllabus_model->get_subjectstatus($_POST['subject_id'], $subject_group_class_sectionsId['id']);
@@ -1267,8 +1267,8 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
                     'summary_report' => $staff_periodsdata,
                 );
             }
-           
-            $data['subjects_data'][$subjectdata['id']]['teachers_summary'] = $teacher_summary;            
+
+            $data['subjects_data'][$subjectdata['id']]['teachers_summary'] = $teacher_summary;
         }
 
         $this->load->view('layout/header', $data);
@@ -1389,7 +1389,7 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
     }
 
     public function student_teacher_ratio()
-    {   
+    {
         $userdata = $this->customlib->getUserData();
 if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
     $class_section_array = $this->customlib->get_myClassSection();
@@ -1510,7 +1510,7 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
         $count       = 0;
 
         $carray=[];
-        
+
         foreach ($classlist as $key => $value) {
             $carray[] = $value['id'];
         }
@@ -2260,9 +2260,9 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
                 } else {
                     $row[] = "";
                 }
-                
-                if($student->gender){ 
-                     $row[] = $this->lang->line(strtolower($student->gender)); 
+
+                if($student->gender){
+                     $row[] = $this->lang->line(strtolower($student->gender));
                 }else{
                      $row[] = '';
                 }
@@ -2332,7 +2332,7 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
             foreach ($data["classlist"] as $ckey => $cvalue) {
 
                 $carray[] = $cvalue["id"];
-                
+
             }
         }
 
@@ -2430,12 +2430,12 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
                 $startyear     = $findstartyear[0];
                 $endsession    = $sessionlist['end'];
                 $findendyear   = explode("-", $endsession);
-                $endyear       = $findendyear[0];                 
+                $endyear       = $findendyear[0];
 
                 $row   = array();
                 $row[] = $student->admission_no;
                 $row[] = "<a href='" . base_url() . "student/view/" . $student->id . "'>" . $this->customlib->getFullName($student->firstname, $student->middlename, $student->lastname, $sch_setting->middlename, $sch_setting->lastname) . "</a>";
-                         
+
                 if ($student->admission_date != null && $student->admission_date != '0000-00-00') {
                     $row[] = date($this->customlib->getSchoolDateFormat(), $this->customlib->dateyyyymmddTodateformat($student->admission_date));
                 } else {
@@ -2619,24 +2619,24 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
         $this->session->set_userdata('sub_menu', 'Reports/human_resource');
         $this->session->set_userdata('subsub_menu', 'Reports/attendance/leaverequestreport');
 
-        
+
         $this->config->load("payroll");
-        $this->load->model('leaverequest_model');        
+        $this->load->model('leaverequest_model');
 		$this->status           = $this->config->item('status');
-		
+
         $from_date		 = $this->input->post('from_date');
 		$to_date		 = $this->input->post('to_date');
-		$joining_date	 = $this->input->post('joining_date');         
-        $staff_name		 = $this->input->post('staff_name');      
+		$joining_date	 = $this->input->post('joining_date');
+        $staff_name		 = $this->input->post('staff_name');
 
 		$leave_status	 = $this->input->post('leave_status');
-		
+
 		$data['from_date'] 		= $from_date;
 		$data['to_date']   		= $to_date;
 		$data['joining_date']   = $joining_date;
 		$data['staff_name']   	= $staff_name;
 		$data['leave_status']   = $leave_status;
-		
+
 		$from_date_sql 		= !empty($from_date) ? date('Y-m-d', $this->customlib->datetostrtotime($from_date)) : null;
 		$to_date_sql 		= !empty($to_date) ? date('Y-m-d', $this->customlib->datetostrtotime($to_date)) : null;
 		$joining_date_sql 	= !empty($joining_date) ? date('Y-m-d', $this->customlib->datetostrtotime($joining_date)) : null;
@@ -2656,14 +2656,14 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
 		if ($leave_status !='') {
             $condition .= " and staff_leave_request.status =  ".strtolower("'$leave_status'")."";
         }
-		
-        $data["status"]        	= 	$this->status; 
+
+        $data["status"]        	= 	$this->status;
         $data['resultlist'] 	= 	$this->leaverequest_model->getleaverequestreport($condition);
-        $data['staff_list'] 	= 	$this->staff_model->searchFullText("", 1);        
+        $data['staff_list'] 	= 	$this->staff_model->searchFullText("", 1);
 
         $this->load->view('layout/header', $data);
-        $this->load->view('reports/leaverequestreport', $data); 
-        $this->load->view('layout/footer', $data); 
+        $this->load->view('reports/leaverequestreport', $data);
+        $this->load->view('layout/footer', $data);
     }
 
 
@@ -2672,23 +2672,23 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
         $this->session->set_userdata('top_menu', 'Reports');
         $this->session->set_userdata('sub_menu', 'Reports/human_resource');
         $this->session->set_userdata('subsub_menu', 'Reports/human_resource/myleaverequestreport');
-        
+
         $this->config->load("payroll");
-        $this->load->model('leaverequest_model');        
+        $this->load->model('leaverequest_model');
         $this->status = $this->config->item('status');
-        
+
         $userdata = $this->customlib->getUserData();
 
         $from_date       = $this->input->post('from_date');
         $to_date         = $this->input->post('to_date');
         $staff_name      = $userdata['id'] ;
         $leave_status    = $this->input->post('leave_status');
-        
+
         $data['from_date']      = $from_date;
         $data['to_date']        = $to_date;
         $data['staff_name']     = $staff_name;
         $data['leave_status']   = $leave_status;
-        
+
         $from_date_sql      = !empty($from_date) ? date('Y-m-d', $this->customlib->datetostrtotime($from_date)) : null;
         $to_date_sql        = !empty($to_date) ? date('Y-m-d', $this->customlib->datetostrtotime($to_date)) : null;
         $condition          = '';
@@ -2702,8 +2702,8 @@ if (($userdata["role_id"] == 2) && ($userdata["class_teacher"] == "yes")) {
         if ($leave_status !='') {
             $condition .= " and staff_leave_request.status =  ".strtolower("'$leave_status'")."";
         }
-        
-        $data["status"]         =   $this->status; 
+
+        $data["status"]         =   $this->status;
         $data['resultlist']     =   $this->leaverequest_model->getmyleaverequestreport($condition);
         $data['staff_list']     =   $this->staff_model->searchFullText("", 1);
         $data['staff_role']     =   $userdata['role_id'] ;

@@ -36,7 +36,7 @@ if (isset($this->db) && $this->db->table_exists('permission_group')) {
                         }
                     if ($games_report_enabled && $this->rbac->hasPrivilege('game_report', 'can_view')) {
                         ?>
-                        <li class="col-lg-4 col-md-4 col-sm-6 <?php echo set_SubSubmenu('Reports/online_examinations/games'); ?>"><a href="<?php echo base_url() ?>report/games"><i class="fa fa-gamepad"></i> Games Report</a></li>
+                        <li class="col-lg-4 col-md-4 col-sm-6 <?php echo set_SubSubmenu('Reports/online_examinations/games'); ?>"><a href="<?php echo base_url() ?>report/games"><i class="fa fa-gamepad"></i> <?php echo ($this->lang->line('game_reports') ? $this->lang->line('game_reports') : 'Quiz Reports'); ?></a></li>
                             <?php
                         }
                         ?>

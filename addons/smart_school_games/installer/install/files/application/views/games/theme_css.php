@@ -3,22 +3,28 @@
     --games-card-bg: var(--bs-card-bg, #fff);
     --games-body-color: var(--bs-body-color, #333);
     --games-muted-color: var(--bs-text-muted, #666);
-    --games-border-color: var(--bs-card-border-color, #d2d6de);
+    --games-border-color: var(--bs-card-border-color, #c0c9d4);
+    --games-field-border: #aeb8c5;
+    --games-field-hover: #8f9eb1;
     --games-soft-bg: var(--bs-gray-smoke-light, #f8fafb);
     --games-primary: var(--bs-primary, #3c8dbc);
     --games-primary-contrast: var(--bs-primary-contrast, #fff);
     --games-success: var(--bs-success, #008d4c);
     --games-warning: var(--bs-warning, #b26b00);
     --games-shadow: 0 5px 14px rgba(0,0,0,.10);
+    --games-focus-ring: 0 0 0 3px rgba(60, 141, 188, .16);
 }
 body.dark .games-theme {
     --games-card-bg: var(--bs-card-bg, #1f2937);
     --games-body-color: var(--bs-body-color, #e5e7eb);
     --games-muted-color: var(--bs-text-muted, #b8c2cc);
     --games-border-color: var(--bs-card-border-color, #374151);
+    --games-field-border: #4b5563;
+    --games-field-hover: #6b7280;
     --games-soft-bg: var(--bs-gray-smoke-light, #17212e);
     --games-warning: #f6c343;
     --games-shadow: 0 8px 20px rgba(0,0,0,.35);
+    --games-focus-ring: 0 0 0 3px rgba(115, 103, 240, .25);
 }
 .games-theme,
 .games-theme .box,
@@ -139,24 +145,108 @@ body.dark .games-theme {
 .games-theme .status-pending,
 .games-theme .timer-box { color: var(--games-warning); font-weight: 600; }
 .games-theme .form-control,
+.games-theme .btn,
+.games-theme .input-group-addon,
+.games-theme .bootstrap-select > .dropdown-toggle,
 .games-theme select,
 .games-theme textarea,
 .games-theme input[type="text"],
 .games-theme input[type="number"],
-.games-theme input[type="datetime-local"] {
+.games-theme input[type="datetime-local"],
+.games-theme input[type="email"],
+.games-theme input[type="url"] {
     background-color: var(--games-card-bg);
-    border-color: var(--games-border-color);
+    border: 1px solid var(--games-field-border);
+    color: var(--games-body-color);
+    transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.games-theme .form-control::placeholder,
+.games-theme textarea::placeholder,
+.games-theme input[type="text"]::placeholder,
+.games-theme input[type="number"]::placeholder,
+.games-theme input[type="datetime-local"]::placeholder,
+.games-theme input[type="email"]::placeholder,
+.games-theme input[type="url"]::placeholder {
+    color: var(--games-muted-color);
+    opacity: 1;
+}
+.games-theme .btn-default {
+    background-color: var(--games-card-bg);
     color: var(--games-body-color);
 }
+.games-theme .btn-default,
+.games-theme .btn-primary,
+.games-theme .btn-success,
+.games-theme .btn-danger,
+.games-theme .btn-warning {
+    border-width: 1px;
+}
+.games-theme .form-control:hover,
+.games-theme .btn:hover,
+.games-theme .input-group-addon:hover,
+.games-theme .bootstrap-select > .dropdown-toggle:hover,
+.games-theme select:hover,
+.games-theme textarea:hover,
+.games-theme input[type="text"]:hover,
+.games-theme input[type="number"]:hover,
+.games-theme input[type="datetime-local"]:hover,
+.games-theme input[type="email"]:hover,
+.games-theme input[type="url"]:hover {
+    border-color: var(--games-field-hover);
+}
 .games-theme .form-control:focus,
+.games-theme .btn:focus,
+.games-theme .btn:active:focus,
+.games-theme .input-group-addon:focus,
+.games-theme .bootstrap-select > .dropdown-toggle:focus,
 .games-theme select:focus,
-.games-theme textarea:focus {
+.games-theme textarea:focus,
+.games-theme input[type="text"]:focus,
+.games-theme input[type="number"]:focus,
+.games-theme input[type="datetime-local"]:focus,
+.games-theme input[type="email"]:focus,
+.games-theme input[type="url"]:focus {
     border-color: var(--games-primary);
-    box-shadow: none;
+    box-shadow: var(--games-focus-ring);
+    outline: 0;
+}
+.games-theme .checkbox label,
+.games-theme .radio label {
+    color: var(--games-body-color);
+}
+.games-theme .checkbox input[type="checkbox"],
+.games-theme .radio input[type="radio"] {
+    outline: 1px solid transparent;
+    accent-color: var(--games-primary);
+}
+.games-theme .box,
+.games-theme .nav-tabs-custom {
+    border: 1px solid var(--games-border-color);
+}
+.games-theme .nav-tabs-custom > .nav-tabs > li > a {
+    color: var(--games-body-color);
+}
+.games-theme .nav-tabs-custom > .nav-tabs > li.active > a,
+.games-theme .nav-tabs-custom > .nav-tabs > li.active:hover > a {
+    border-left-color: var(--games-border-color);
+    border-right-color: var(--games-border-color);
+    border-top-color: var(--games-primary);
+}
+.games-theme .table > thead > tr > th,
+.games-theme .table > tbody > tr > th,
+.games-theme .table > tbody > tr > td {
+    border-color: var(--games-border-color);
 }
 .games-theme .help-block,
 .games-theme .form-text {
     color: var(--games-muted-color);
+}
+.games-theme .btn-primary:focus,
+.games-theme .btn-success:focus,
+.games-theme .btn-danger:focus,
+.games-theme .btn-warning:focus,
+.games-theme .btn-default:focus {
+    box-shadow: var(--games-focus-ring);
 }
 body.dark .games-theme .table > thead > tr > th,
 body.dark .games-theme .table > tbody > tr > th,

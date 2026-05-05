@@ -1,13 +1,12 @@
 # Installation Guide
 
-This guide covers the final Smart School Educational Games addon release `v1.3`.
+This guide covers fresh installation of the Smart School Quiz System addon `v1.4`.
 
 ## 1. Release Files
 
-Use these package outputs:
+Use the install upload zip from the final release bundle:
 
-- Install zip: `build/smart_school_games_addon_v1_3/install_upload/smart_school_games.zip`
-- Update zip: `build/smart_school_games_addon_v1_3/update_upload/smart_school_games.zip`
+- `install_upload/smart_school_games.zip`
 
 Canonical addon source:
 
@@ -15,76 +14,75 @@ Canonical addon source:
 
 ## 2. Pre-upload Registry Step
 
-Smart School validates addon uploads against the `addons` table before extraction.
+Smart School validates addon uploads against the addon registry before extraction.
 
 Run:
 
-- `build/smart_school_games_addon_v1_3/install_package/smart_school_games/docs/PREUPLOAD_REGISTRY_SEED.sql`
+- `docs/PREUPLOAD_REGISTRY_SEED.sql`
 
-This ensures the addon registry row exists with:
+This ensures the addon registry row exists for:
 
 - `directory = smart_school_games`
 - `short_name = ssgames`
 - `config_name = smart-school-games-config`
 
-## 3. Install via Addons Menu
+## 3. Install Through the Addons Menu
 
 1. Run the pre-upload SQL.
 2. Open `Admin > Addons`.
-3. Upload `smart_school_games.zip` from `install_upload`.
-4. After upload, click `Install`.
-5. Wait for Smart School to finish file copy and SQL execution.
-6. Refresh the admin panel or log out and back in if menus are cached.
+3. Upload the install zip.
+4. Click `Install`.
+5. Wait for file copy, backup creation, and SQL execution to finish.
+6. Refresh the admin session if menus appear cached.
 
 ## 4. Post-install Verification
 
-Confirm these after install:
+Confirm all of these:
 
-- admin Games menu appears
-- admin report entry points work
-- student Games menu appears according to portal permissions
-- direct URLs resolve:
+- admin Quiz menu appears
+- student Quiz menu appears for permitted users
+- Quiz Reports entry appears in Reports
+- descriptive evaluation page opens for permitted roles
+- direct routes resolve:
   - `/admin/games`
-  - `/admin/gamereports`
-  - `/admin/simulations`
+  - `/admin/games/create`
+  - `/admin/games/evaluation/{id}`
   - `/report/games`
   - `/user/games`
-  - `/user/simulations`
 
-Database checks:
+## 5. Database Verification
+
+Check that:
 
 - `permission_group.short_code = 'games'`
 - `permission_category` includes:
-  - `game_type`
   - `game`
+  - `game_assign_view_student`
   - `game_challenge`
+  - `game_evaluation`
   - `game_report`
+  - `game_publish_result`
   - `simulation_library`
 - `sidebar_menus.activate_menu = 'games'`
-- `sidebar_sub_menus` rows exist for the Games pages
-- `game_*` tables exist
+- `game_attempt_answers` exists
+- `game_*` runtime tables exist
 
-## 5. Uninstall and Reinstall
+## 6. First Functional Smoke Test
 
-Normal lifecycle should be:
+After install, verify:
 
-1. upload
-2. install
-3. use the module
-4. uninstall
-5. addon returns to `Install`
-6. install again cleanly
+1. create a Quiz
+2. assign at least one student
+3. start and submit one attempt as student
+4. confirm the attempt appears in reports
+5. if descriptive questions are present, confirm they appear in evaluation
 
-If reinstall is blocked, use `TROUBLESHOOTING.md`.
+## 7. Shared Core Integration Note
 
-## 6. Shared Core Integration Note
+This addon includes some shared Smart School files for:
 
-This release includes shared Smart School files that are intentionally **not deleted** on uninstall because they are core integration points:
+- addon lifecycle handling
+- report integration
+- Quiz wording in shared menus
 
-- `application/controllers/admin/Addons.php`
-- `application/helpers/addon_helper.php`
-- `application/controllers/Report.php`
-- `application/views/reports/_online_examinations.php`
-- `application/views/layout/student/header.php`
-
-That is intentional and documented behavior, not a failed uninstall.
+Those files are backed up and replaced during install, but they are not treated as disposable standalone-addon files on uninstall.

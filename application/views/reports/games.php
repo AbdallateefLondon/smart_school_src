@@ -44,9 +44,9 @@ $initial_filters = isset($initial_filters) && is_array($initial_filters) ? $init
                                 </select>
                             </div>
                             <div class="form-group col-md-3">
-                                <label>Game Type</label><small class="req"> *</small>
+                        <label>Quiz Type</label><small class="req"> *</small>
                                 <select id="report_game_type_id" class="form-control">
-                                    <option value="">Select Game Type</option>
+                            <option value="">Select Quiz Type</option>
                                     <?php foreach ($game_types as $type) { ?>
                                         <option value="<?php echo (int) $type['id']; ?>" <?php echo !empty($initial_filters['game_type_id']) && (int) $initial_filters['game_type_id'] === (int) $type['id'] ? 'selected' : ''; ?>>
                                             <?php echo html_escape($type['name']); ?>
@@ -55,9 +55,9 @@ $initial_filters = isset($initial_filters) && is_array($initial_filters) ? $init
                                 </select>
                             </div>
                             <div class="form-group col-md-3">
-                                <label>Game</label><small class="req"> *</small>
+                        <label>Quiz</label><small class="req"> *</small>
                                 <select id="report_game_id" class="form-control" disabled>
-                                    <option value="">Select Game</option>
+                            <option value="">Select Quiz</option>
                                 </select>
                             </div>
                         </div>
@@ -67,7 +67,7 @@ $initial_filters = isset($initial_filters) && is_array($initial_filters) ? $init
                     </div>
 
                     <div id="reportEmpty" class="alert alert-info m-15">
-                        Select Class, Section, Game Type, and Game to load the report.
+            Select Class, Section, Quiz Type, and Quiz to load the report.
                     </div>
 
                     <div id="reportContent" class="hidden">
@@ -162,7 +162,7 @@ $initial_filters = isset($initial_filters) && is_array($initial_filters) ? $init
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title">Game Result Review</h4>
+                <h4 class="modal-title">Quiz Result Review</h4>
             </div>
             <div class="modal-body">
                 <div class="game-result-body"></div>
@@ -173,8 +173,30 @@ $initial_filters = isset($initial_filters) && is_array($initial_filters) ? $init
 
 <style>
 .report-table td, .report-table th { vertical-align: middle !important; }
+.report-table th { white-space: nowrap; }
+.report-table .text-right { text-align: right; }
+.report-table .text-center { text-align: center; }
+.report-table .level-cell .label { display: inline-block; max-width: 100%; white-space: normal; }
+.report-table .progress-cell { min-width: 180px; }
+.report-table .student-cell { min-width: 180px; }
+.report-table .datatable-badge { display: inline-block; min-width: 72px; text-align: center; }
+#leaderboardTable td, #leaderboardTable th { white-space: nowrap; }
+#leaderboardTable .rank-pill {
+    background: #eef3ff;
+    border-radius: 999px;
+    color: #3c8dbc;
+    display: inline-block;
+    font-weight: 700;
+    min-width: 36px;
+    padding: 4px 10px;
+    text-align: center;
+}
+#leaderboardTable .student-cell { min-width: 200px; }
+#leaderboardTable .progress-wrap { min-width: 220px; }
+.dt-buttons { margin-bottom: 10px; }
 .status-completed { color: var(--games-success); font-weight: 600; }
 .status-pending { color: var(--games-warning); font-weight: 600; }
+.status-pending_evaluation { color: #d58512; font-weight: 700; }
 .status-not_assigned { color: var(--games-muted-color); font-weight: 600; }
 .m-15 { margin: 15px; }
 </style>
@@ -218,9 +240,9 @@ $initial_filters = isset($initial_filters) && is_array($initial_filters) ? $init
     }
 
     function resetGames() {
-        $('#report_game_id').empty().append($('<option>', {value: '', text: 'Select Game'})).prop('disabled', true);
+        $('#report_game_id').empty().append($('<option>', {value: '', text: 'Select Quiz'})).prop('disabled', true);
         $('#reportContent').addClass('hidden');
-        $('#reportEmpty').removeClass('hidden').text('Select Class, Section, Game Type, and Game to load the report.');
+        $('#reportEmpty').removeClass('hidden').text('Select Class, Section, Quiz Type, and Quiz to load the report.');
     }
 
     function refreshGames(selectedGameId, onComplete) {
@@ -251,21 +273,21 @@ $initial_filters = isset($initial_filters) && is_array($initial_filters) ? $init
     function renderLevel(row) {
         var tier = row.level_tier || 'basic';
         var labelClass = tier === 'advanced' ? 'label-success' : (tier === 'intermediate' ? 'label-info' : 'label-default');
-        return '<span class="label ' + labelClass + '">' + escapeHtml(row.level_label || '') + '</span>';
+        return '<div class="level-cell"><span class="label ' + labelClass + '">' + escapeHtml(row.level_label || '') + '</span></div>';
     }
 
     function renderProgress(row) {
         var percent = parseInt(row.progress_percent || 0, 10);
-        return '<div class="progress progress-xs"><div class="progress-bar progress-bar-primary" style="width:' + percent + '%"></div></div><span class="small text-muted">' + escapeHtml(row.progress_label || '') + '</span>';
+        return '<div class="progress-wrap"><div class="progress progress-xs"><div class="progress-bar progress-bar-primary" style="width:' + percent + '%"></div></div><span class="small text-muted">' + escapeHtml(row.progress_label || '') + '</span></div>';
     }
 
     function reportTitle(label) {
-        var game = $('#report_game_id option:selected').text() || 'Game';
+        var game = $('#report_game_id option:selected').text() || 'Quiz';
         return label + ' - ' + game;
     }
 
     function reportContext() {
-        return 'Game: ' + ($('#report_game_id option:selected').text() || '') +
+        return 'Quiz: ' + ($('#report_game_id option:selected').text() || '') +
             ' | Class: ' + ($('#report_class_id option:selected').text() || '') +
             ' | Section: ' + ($('#report_section_id option:selected').text() || '');
     }
@@ -289,7 +311,21 @@ $initial_filters = isset($initial_filters) && is_array($initial_filters) ? $init
 
     function renderAssignment(data) {
         var labelClass = data === 'assigned' ? 'label-success' : 'label-default';
-        return '<span class="label ' + labelClass + '">' + escapeHtml(data.replace('_', ' ')) + '</span>';
+        return '<span class="label datatable-badge ' + labelClass + '">' + escapeHtml(data.replace('_', ' ')) + '</span>';
+    }
+
+    function renderNumeric(data) {
+        if (data === null || data === undefined || data === '') {
+            return '';
+        }
+        return '<span class="text-right">' + escapeHtml(data) + '</span>';
+    }
+
+    function renderRank(data) {
+        if (data === null || data === undefined || data === '') {
+            return '';
+        }
+        return '<span class="rank-pill">' + escapeHtml(data) + '</span>';
     }
 
     function renderParticipantAction(data, type, row) {
@@ -351,39 +387,39 @@ $initial_filters = isset($initial_filters) && is_array($initial_filters) ? $init
 
     var reportColumns = {
         participants: [
-            {data: 'student_name', defaultContent: ''},
+            {data: 'student_name', defaultContent: '', className: 'student-cell'},
             {data: null, defaultContent: '', render: renderClassSection},
-            {data: 'assignment_status', defaultContent: '', render: renderAssignment},
-            {data: 'points', defaultContent: ''},
-            {data: 'score', defaultContent: ''},
-            {data: 'percentage', defaultContent: '', render: renderPercent},
-            {data: 'rank', defaultContent: ''},
-            {data: null, defaultContent: '', render: function (data, type, row) { return renderLevel(row); }},
-            {data: 'attempts_count', defaultContent: ''},
+            {data: 'assignment_status', defaultContent: '', render: renderAssignment, className: 'text-center'},
+            {data: 'points', defaultContent: '', render: renderNumeric, className: 'text-right'},
+            {data: 'score', defaultContent: '', render: renderNumeric, className: 'text-right'},
+            {data: 'percentage', defaultContent: '', render: renderPercent, className: 'text-right'},
+            {data: 'rank', defaultContent: '', render: renderRank, className: 'text-center'},
+            {data: null, defaultContent: '', render: function (data, type, row) { return renderLevel(row); }, className: 'text-center'},
+            {data: 'attempts_count', defaultContent: '', render: renderNumeric, className: 'text-center'},
             {data: 'status', defaultContent: '', render: renderStatus},
             {data: null, defaultContent: '', orderable: false, render: renderParticipantAction}
         ],
         leaderboard: [
-            {data: 'rank_position', defaultContent: ''},
-            {data: 'student_name', defaultContent: ''},
-            {data: 'points', defaultContent: ''},
-            {data: 'total_points', defaultContent: ''},
-            {data: null, defaultContent: '', render: function (data, type, row) { return renderLevel(row); }},
-            {data: null, defaultContent: '', render: function (data, type, row) { return renderProgress(row); }}
+            {data: 'rank_position', defaultContent: '', render: renderRank, className: 'text-center'},
+            {data: 'student_name', defaultContent: '', className: 'student-cell'},
+            {data: 'points', defaultContent: '', render: renderNumeric, className: 'text-right'},
+            {data: 'total_points', defaultContent: '', render: renderNumeric, className: 'text-right'},
+            {data: null, defaultContent: '', render: function (data, type, row) { return renderLevel(row); }, className: 'text-center'},
+            {data: null, defaultContent: '', render: function (data, type, row) { return renderProgress(row); }, className: 'progress-cell'}
         ],
         achievements: [
-            {data: 'student_name', defaultContent: ''},
+            {data: 'student_name', defaultContent: '', className: 'student-cell'},
             {data: 'title', defaultContent: ''},
-            {data: 'points', defaultContent: ''},
+            {data: 'points', defaultContent: '', render: renderNumeric, className: 'text-right'},
             {data: null, defaultContent: '', render: function (data, type, row) { return escapeHtml(row.rank || row.rank_title || row.badge_icon || row.achievement_type || ''); }},
             {data: 'awarded_at', defaultContent: ''}
         ],
         attempts: [
-            {data: 'student_name', defaultContent: ''},
-            {data: 'attempt_no', defaultContent: ''},
-            {data: 'duration_seconds', defaultContent: ''},
-            {data: 'score', defaultContent: ''},
-            {data: 'percentage', defaultContent: '', render: renderPercent},
+            {data: 'student_name', defaultContent: '', className: 'student-cell'},
+            {data: 'attempt_no', defaultContent: '', className: 'text-center'},
+            {data: 'duration_seconds', defaultContent: '', render: renderNumeric, className: 'text-right'},
+            {data: 'score', defaultContent: '', render: renderNumeric, className: 'text-right'},
+            {data: 'percentage', defaultContent: '', render: renderPercent, className: 'text-right'},
             {data: 'status', defaultContent: ''},
             {data: 'submitted_at', defaultContent: ''}
         ]
@@ -400,7 +436,7 @@ $initial_filters = isset($initial_filters) && is_array($initial_filters) ? $init
         var f = filters();
         if (!f.class_id || !f.section_id || !f.game_type_id || !f.game_id) {
             $('#reportContent').addClass('hidden');
-            $('#reportEmpty').removeClass('hidden').text('Select Class, Section, Game Type, and Game to load the report.');
+            $('#reportEmpty').removeClass('hidden').text('Select Class, Section, Quiz Type, and Quiz to load the report.');
             return;
         }
 

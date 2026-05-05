@@ -64,7 +64,7 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
                     </div>
                     <div class="box-body">
                         <?php if (empty($questions)) { ?>
-                            <div class="alert alert-info">This game does not have interactions yet.</div>
+                            <div class="alert alert-info">This quiz does not have interactions yet.</div>
                         <?php } else { ?>
                             <div class="game-play-topbar">
                                 <span class="label label-primary" id="questionProgress">Interaction 1 of <?php echo count($questions); ?></span>
@@ -111,6 +111,23 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
                                                 <label class="answer-option"><input type="radio" name="answer_<?php echo $question_id; ?>" value="false"> False</label>
                                             <?php } elseif ($type === 'fill_blank') { ?>
                                                 <input type="text" class="form-control text-answer" name="answer_<?php echo $question_id; ?>" placeholder="Type your answer">
+                                            <?php } elseif ($type === 'descriptive') { ?>
+                                                <?php
+                                                $word_limit = !empty($interaction['word_limit']) ? (int) $interaction['word_limit'] : 0;
+                                                $guidance = !empty($interaction['answer_guidance']) ? $interaction['answer_guidance'] : '';
+                                                $placeholder = !empty($interaction['placeholder']) ? $interaction['placeholder'] : 'Write your answer here';
+                                                ?>
+                                                <?php if ($guidance !== '') { ?>
+                                                    <div class="alert alert-info descriptive-guidance"><?php echo nl2br(html_escape($guidance)); ?></div>
+                                                <?php } ?>
+                                                <textarea class="form-control descriptive-answer" rows="6" name="answer_<?php echo $question_id; ?>" data-word-limit="<?php echo $word_limit; ?>" placeholder="<?php echo html_escape($placeholder); ?>"></textarea>
+                                                <div class="descriptive-meta text-muted">
+                                                    <?php if ($word_limit > 0) { ?>
+                                                        <span class="descriptive-word-count" data-question="<?php echo $question_id; ?>">0 / <?php echo $word_limit; ?> words</span>
+                                                    <?php } else { ?>
+                                                        <span>Answer in your own words. The teacher will review this response manually.</span>
+                                                    <?php } ?>
+                                                </div>
                                             <?php } elseif ($type === 'fill_blank_drag') { ?>
                                                 <?php $options = !empty($interaction['options']) && is_array($interaction['options']) ? $interaction['options'] : array($question['correct_answer']); shuffle($options); ?>
                                                 <div class="blank-drop drop-zone" data-question="<?php echo $question_id; ?>"><span class="drop-placeholder">Drop the missing word here</span></div>
@@ -299,6 +316,9 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
 .memory-card-front img { max-width: 88px; max-height: 72px; object-fit: cover; border-radius: 4px; border: 1px solid var(--games-border-color); }
 .memory-card-back { position: absolute; inset: 0; background: var(--games-soft-bg); color: var(--games-muted-color); font-size: 30px; font-weight: 700; }
 .memory-status { min-height: 20px; font-weight: 500; }
+.descriptive-guidance { margin-bottom: 10px; }
+.descriptive-meta { margin-top: 8px; }
+.descriptive-word-count.limit-warning { color: #c7254e; font-weight: 600; }
 .game-nav { margin-top: 12px; }
 @media (max-width: 767px) {
     .match-row { grid-template-columns: 1fr; }
@@ -426,12 +446,19 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
 
     function calculatePreview(answers) {
         var correct = 0;
+        var manualCount = 0;
         $.each(questions, function (_, question) {
+            if (question.question_type === 'descriptive') {
+                if (wasAnswered(question, answers[question.id])) {
+                    manualCount++;
+                }
+                return;
+            }
             if (isCorrect(question, answers[question.id])) {
                 correct++;
             }
         });
-        return correct;
+        return {correct: correct, manualCount: manualCount};
     }
 
     function isCorrect(question, answer) {
@@ -514,7 +541,9 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
     function prepareSubmit(showModal) {
         var answers = collectAnswers();
         var duration = Math.max(1, Math.round((new Date().getTime() - startedAt) / 1000));
-        var correct = calculatePreview(answers);
+        var preview = calculatePreview(answers);
+        var correct = preview.correct;
+        var manualCount = preview.manualCount;
         var answeredCount = 0;
         $.each(questions, function (_, question) {
             if (wasAnswered(question, answers[question.id])) {
@@ -523,7 +552,7 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
         });
         var unansweredCount = Math.max(0, questions.length - answeredCount);
         $('#durationSeconds').val(duration);
-        $('#rawResult').val(JSON.stringify({answers: answers, correct: correct, total: questions.length, duration_seconds: duration}));
+        $('#rawResult').val(JSON.stringify({answers: answers, correct: correct, total: questions.length, duration_seconds: duration, manual_pending: manualCount}));
         if (showModal) {
             if (submitPopupMode === 'confirm_only') {
                 $('#resultSummary').html(
@@ -531,6 +560,7 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
                     '<p><strong>Total Interactions:</strong> ' + questions.length + '</p>' +
                     '<p><strong>Answered:</strong> ' + answeredCount + '</p>' +
                     '<p><strong>Unanswered:</strong> ' + unansweredCount + '</p>' +
+                    (manualCount > 0 ? '<p><strong>Descriptive Answers Pending Teacher Review:</strong> ' + manualCount + '</p>' : '') +
                     '<p><strong>Time Taken:</strong> ' + duration + ' seconds</p>'
                 );
             } else {
@@ -540,6 +570,7 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
                     '<p><strong>Total Interactions:</strong> ' + questions.length + '</p>' +
                     '<p><strong>Answered:</strong> ' + answeredCount + '</p>' +
                     '<p><strong>Unanswered:</strong> ' + unansweredCount + '</p>' +
+                    (manualCount > 0 ? '<p><strong>Descriptive Answers Pending Teacher Review:</strong> ' + manualCount + '</p>' : '') +
                     '<p><strong>Time Taken:</strong> ' + duration + ' seconds</p>'
                 );
             }
@@ -678,14 +709,28 @@ $order_items_from_legacy = function ($question_type, $correct_answer) {
         });
     }
 
-    $(document).ready(function () {
-        if (!questions.length) {
-            return;
-        }
-        initDragDrop();
-        initializeMemoryBoards();
-        showQuestion(0);
-        startTimer();
+        $(document).ready(function () {
+            if (!questions.length) {
+                return;
+            }
+            initDragDrop();
+            initializeMemoryBoards();
+            $(document).on('input', '.descriptive-answer', function () {
+                var $field = $(this);
+                var limit = parseInt($field.data('word-limit'), 10) || 0;
+                if (!limit) {
+                    return;
+                }
+                var questionId = String($field.attr('name') || '').replace('answer_', '');
+                var text = $.trim($field.val());
+                var words = text.length ? text.split(/\s+/).length : 0;
+                var $counter = $('.descriptive-word-count[data-question="' + questionId + '"]');
+                $counter.text(words + ' / ' + limit + ' words');
+                $counter.toggleClass('limit-warning', words > limit);
+            });
+            $('.descriptive-answer').trigger('input');
+            showQuestion(0);
+            startTimer();
         $('#nextQuestion').on('click', function () {
             if (currentIndex < questions.length - 1) {
                 currentIndex++;

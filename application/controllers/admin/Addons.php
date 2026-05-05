@@ -68,8 +68,8 @@ class Addons extends Admin_Controller
                                 $data_inserted = $this->addons_model->addAddonSetupDetails($return_json);
                                 if ($data_inserted) {
                                     logMessage("inserted addon info details to addons table");
-                                    rmTempDir($extract_to_temp_path); // remove addon folder from temp after check 
-                                    unlink($target_folder); //remove uploaded zip file 
+                                    rmTempDir($extract_to_temp_path); // remove addon folder from temp after check
+                                    unlink($target_folder); //remove uploaded zip file
                                     $this->session->set_flashdata('msg', '<div class="alert alert-success text-left">' . $this->lang->line('success_message') . '</div>');
                                     redirect('admin/addons/index');
                                 } else {
@@ -77,8 +77,8 @@ class Addons extends Admin_Controller
                                 }
                             }
                         }else{
-                            rmTempDir($extract_to_temp_path); // remove addon folder from temp after check 
-                            unlink($target_folder); //remove uploaded zip file 
+                            rmTempDir($extract_to_temp_path); // remove addon folder from temp after check
+                            unlink($target_folder); //remove uploaded zip file
                         }
                     } else {
                         logMessage("Failed to unzip the addon folder.");
@@ -88,7 +88,7 @@ class Addons extends Admin_Controller
                 }
             }
         }
-		
+
         $this->load->view('layout/header', $data);
         $this->load->view('admin/addons/index', $data);
         $this->load->view('layout/footer', $data);
@@ -211,7 +211,7 @@ class Addons extends Admin_Controller
             $copy_success = copyDirectory($installation_files, FCPATH); // function will replace file and folder during installation
         }
 
-        if ($copy_success) {  //if folder copied successfully 
+        if ($copy_success) {  //if folder copied successfully
             $copy_folder = true;
             logMessage("//================= New Addon " . $addon_details->name . " file copy process has ended =================//");
         } else {
@@ -237,7 +237,7 @@ class Addons extends Admin_Controller
 
             if ($sql_success['status']) {
                 $install_sql = true;
-            } else {  //rollback installed sql 
+            } else {  //rollback installed sql
 
                 logMessage("Query execution  of " . $addon_details->name . " addon failed, new updates files removing process has stated.");
                 //===================remove new installed files===================
@@ -303,7 +303,7 @@ class Addons extends Admin_Controller
                 $copy_success = copyDirectory($installation_files, FCPATH); // function will replace file and folder during installation
             }
 
-            if ($copy_success) {  //if folder copied successfully 
+            if ($copy_success) {  //if folder copied successfully
                 $copy_folder = true;
                 logMessage("//========Addon " . $addon_name . " version " . $nxt_version_value->version . " file copy process has ended ========//");
             } else {
@@ -328,7 +328,7 @@ class Addons extends Admin_Controller
 
                 if ($sql_success['status']) {
                     $install_sql = true;
-                } else {  //rollback installed sql 
+                } else {  //rollback installed sql
 
                     logMessage("Due to query execution failed, new updates files removing process has stated.");
                     //===================remove new installed files===================

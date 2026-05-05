@@ -52,12 +52,16 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
                     <div class="box-body">
                         <div class="library-intro">
                             <strong><?php echo $this->lang->line('game_library'); ?></strong>
-                            <span>Filter assigned games by type, difficulty, and activity level. Open the Simulation Library for fixed virtual labs.</span>
+                            <span>Filter assigned quizzes by title, quiz type, difficulty, or availability. Open the Simulation Library for fixed virtual labs.</span>
                         </div>
                         <form method="get" action="<?php echo site_url('user/games'); ?>" class="game-library-filter">
                             <div class="row">
-                                <div class="form-group col-md-4">
-                                    <label><?php echo $this->lang->line('game_type'); ?></label>
+                                <div class="form-group col-md-3">
+                                    <label>Search Quiz Name</label>
+                                    <input type="text" name="search" class="form-control" value="<?php echo html_escape(isset($filters['search']) ? $filters['search'] : ''); ?>" placeholder="Type a quiz title">
+                                </div>
+                                <div class="form-group col-md-2">
+                                    <label>Quiz Type</label>
                                     <select name="game_type_id" class="form-control">
                                         <option value=""><?php echo $this->lang->line('all') ?: 'All'; ?></option>
                                         <?php foreach ($game_types as $type) { ?>
@@ -65,7 +69,16 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
                                         <?php } ?>
                                     </select>
                                 </div>
-                                <div class="form-group col-md-3">
+                                <div class="form-group col-md-2">
+                                    <label>Availability</label>
+                                    <select name="availability" class="form-control">
+                                        <option value="">All Quizzes</option>
+                                        <option value="available" <?php echo (isset($filters['availability']) && $filters['availability'] === 'available') ? 'selected' : ''; ?>>Available Now</option>
+                                        <option value="upcoming" <?php echo (isset($filters['availability']) && $filters['availability'] === 'upcoming') ? 'selected' : ''; ?>>Upcoming Quizzes</option>
+                                        <option value="closed" <?php echo (isset($filters['availability']) && $filters['availability'] === 'closed') ? 'selected' : ''; ?>>Closed Quizzes</option>
+                                    </select>
+                                </div>
+                                <div class="form-group col-md-2">
                                     <label><?php echo $this->lang->line('difficulty'); ?></label>
                                     <select name="difficulty" class="form-control">
                                         <option value=""><?php echo $this->lang->line('all') ?: 'All'; ?></option>
@@ -74,14 +87,14 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
                                         <?php } ?>
                                     </select>
                                 </div>
-                                <div class="form-group col-md-3">
+                                <div class="form-group col-md-2">
                                     <label><?php echo $this->lang->line('sort_by'); ?></label>
                                     <select name="sort" class="form-control">
                                         <option value="newest" <?php echo $filters['sort'] !== 'most_played' ? 'selected' : ''; ?>><?php echo $this->lang->line('newest'); ?></option>
                                         <option value="most_played" <?php echo $filters['sort'] === 'most_played' ? 'selected' : ''; ?>><?php echo $this->lang->line('most_played'); ?></option>
                                     </select>
                                 </div>
-                                <div class="form-group col-md-2 library-filter-action">
+                                <div class="form-group col-md-1 library-filter-action">
                                     <button type="submit" class="btn btn-primary btn-block"><i class="fa fa-search"></i> <?php echo $this->lang->line('filter'); ?></button>
                                 </div>
                             </div>
@@ -131,7 +144,7 @@ $difficulty_labels = array('easy' => $this->lang->line('easy') ?: 'Easy', 'mediu
                                             </div>
                                             <div class="game-card-footer">
                                                 <?php if (!empty($access['allowed']) && !empty($game['challenge_id'])) { ?>
-                                                    <a href="<?php echo site_url('user/games/play/' . (int) $game['challenge_id']); ?>" class="btn btn-success btn-block"><?php echo $this->lang->line('start_game') ?: 'Enter Game'; ?></a>
+                                                    <a href="<?php echo site_url('user/games/play/' . (int) $game['challenge_id']); ?>" class="btn btn-success btn-block"><?php echo $this->lang->line('start_game') ?: 'Start Quiz'; ?></a>
                                                 <?php } else { ?>
                                                     <a href="<?php echo site_url('user/games/view/' . (int) $game['id']); ?>" class="btn btn-primary btn-block"><?php echo $this->lang->line('view_game'); ?></a>
                                                 <?php } ?>

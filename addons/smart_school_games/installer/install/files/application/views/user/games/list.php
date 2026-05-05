@@ -90,7 +90,7 @@ $render_game_cell = function ($record, $column_key) {
                                                         <a href="<?php echo $row_actions['leaderboard'] . (int) $record['id']; ?>" class="btn btn-default btn-xs">Leaderboard</a>
                                                     <?php } ?>
                                                     <?php if (!empty($row_actions['play'])) { ?>
-                                                        <a href="<?php echo $row_actions['play'] . (int) $record['id']; ?>" class="btn btn-success btn-xs"><i class="fa fa-play"></i> Play</a>
+                                                        <a href="<?php echo $row_actions['play'] . (int) $record['id']; ?>" class="btn btn-success btn-xs"><i class="fa fa-play"></i> Start Quiz</a>
                                                     <?php } ?>
                                                 </td>
                                             <?php } ?>
@@ -104,7 +104,7 @@ $render_game_cell = function ($record, $column_key) {
                 <?php if (!empty($level_comparison)) { ?>
                     <div class="box box-primary">
                         <div class="box-header ptbnull">
-                            <h3 class="box-title titlefix">Class Level Comparison</h3>
+                            <h3 class="box-title titlefix">Class Quiz Progress Comparison</h3>
                         </div>
                         <div class="box-body table-responsive">
                             <table class="table table-hover table-striped table-bordered">

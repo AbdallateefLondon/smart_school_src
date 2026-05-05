@@ -3,6 +3,7 @@ SET FOREIGN_KEY_CHECKS=0;
 DROP TABLE IF EXISTS `game_achievements`;
 DROP TABLE IF EXISTS `game_leaderboard_cache`;
 DROP TABLE IF EXISTS `game_scores`;
+DROP TABLE IF EXISTS `game_attempt_answers`;
 DROP TABLE IF EXISTS `game_attempts`;
 DROP TABLE IF EXISTS `game_participants`;
 DROP TABLE IF EXISTS `game_questions`;

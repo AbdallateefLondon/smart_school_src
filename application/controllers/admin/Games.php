@@ -10,6 +10,7 @@ class Games extends Admin_Controller
     {
         parent::__construct();
         $this->load->model('games_model');
+        $this->games_model->ensureQuizPermissions();
         $this->session->set_userdata('top_menu', 'Games');
     }
 
@@ -41,7 +42,7 @@ class Games extends Admin_Controller
         }
 
         if (!empty($result['status'])) {
-            $this->session->set_flashdata('msg', '<div class="alert alert-success text-left">Game created successfully.</div>');
+            $this->session->set_flashdata('msg', '<div class="alert alert-success text-left">Quiz created successfully.</div>');
             redirect('admin/games/questions/' . $result['id']);
             return;
         }
@@ -73,7 +74,7 @@ class Games extends Admin_Controller
         }
 
         if (!empty($result['status'])) {
-            $this->session->set_flashdata('msg', '<div class="alert alert-success text-left">Game updated successfully.</div>');
+            $this->session->set_flashdata('msg', '<div class="alert alert-success text-left">Quiz updated successfully.</div>');
             redirect('admin/games/view/' . $id);
             return;
         }
@@ -94,7 +95,7 @@ class Games extends Admin_Controller
             return;
         }
 
-        $message = $deleted ? 'Game deleted successfully.' : 'Could not delete game.';
+        $message = $deleted ? 'Quiz deleted successfully.' : 'Could not delete quiz.';
         $class   = $deleted ? 'alert-success' : 'alert-danger';
         $this->session->set_flashdata('msg', '<div class="alert ' . $class . ' text-left">' . $message . '</div>');
         redirect('admin/games');
@@ -140,7 +141,7 @@ class Games extends Admin_Controller
         }
 
         $data = array(
-            'title'             => 'Game Details',
+            'title'             => 'Quiz Details',
             'game'              => $game,
             'class_sections'    => $this->games_model->getGameClassSections($id),
             'challenges'        => $this->games_model->listChallenges(array('session_id' => $game['session_id'], 'game_id' => $id)),
@@ -150,13 +151,121 @@ class Games extends Admin_Controller
             'achievements'      => $this->games_model->getGameAchievementRows($id, 10),
             'can_edit'          => $this->rbac->hasPrivilege('game', 'can_edit'),
             'can_delete'        => $this->rbac->hasPrivilege('game', 'can_delete'),
-            'can_assign'        => $this->rbac->hasPrivilege('game', 'can_edit'),
+            'can_assign'        => $this->rbac->hasPrivilege('game_assign_view_student', 'can_view'),
+            'can_questions'     => $this->rbac->hasPrivilege('game_challenge', 'can_edit'),
+            'can_evaluation'    => $this->rbac->hasPrivilege('game_evaluation', 'can_view'),
+            'can_reports'       => $this->rbac->hasPrivilege('game_report', 'can_view'),
         );
 
         $this->session->set_userdata('sub_menu', 'admin/games');
         $this->load->view('layout/header', $data);
         $this->load->view('admin/games/details', $data);
         $this->load->view('layout/footer', $data);
+    }
+
+    public function evaluation($game_id)
+    {
+        $this->guard('game_evaluation', 'can_view');
+        $game = $this->games_model->getGame($game_id);
+        if (empty($game) || !$this->games_model->currentStaffCanManageGame($game_id)) {
+            show_404();
+        }
+
+        $question_id = (int) $this->input->get('question_id');
+        $class_id    = (int) $this->input->get('class_id');
+        $section_id  = (int) $this->input->get('section_id');
+        $evaluation_status = trim((string) $this->input->get('evaluation_status'));
+        if (!in_array($evaluation_status, array('', 'pending', 'evaluated'), true)) {
+            $evaluation_status = '';
+        }
+        $per_page_raw = strtolower(trim((string) $this->input->get('per_page')));
+        $allowed_per_page = array('10', '20', '50', 'all');
+        $per_page_value = in_array($per_page_raw, $allowed_per_page, true) ? $per_page_raw : '10';
+        $page = max(1, (int) $this->input->get('page'));
+
+        $filters = array(
+            'question_id'        => $question_id,
+            'class_id'           => $class_id,
+            'section_id'         => $section_id,
+            'evaluation_status'  => $evaluation_status,
+        );
+
+        $total_rows = $this->games_model->countDescriptiveEvaluationRows($game_id, $filters);
+        $per_page = $per_page_value === 'all' ? $total_rows : (int) $per_page_value;
+        if ($per_page <= 0) {
+            $per_page = max(1, $total_rows);
+        }
+        $total_pages = $per_page > 0 ? max(1, (int) ceil($total_rows / $per_page)) : 1;
+        if ($page > $total_pages) {
+            $page = $total_pages;
+        }
+        $offset = $per_page_value === 'all' ? 0 : (($page - 1) * $per_page);
+        $rows = $this->games_model->getDescriptiveEvaluationRows(
+            $game_id,
+            $filters,
+            $per_page_value === 'all' ? null : $per_page,
+            $offset
+        );
+
+        $data = array(
+            'title'                => 'Descriptive Evaluation',
+            'game'                 => $game,
+            'classlist'            => $this->class_model->get(),
+            'questions'            => $this->games_model->listDescriptiveQuestions($game_id),
+            'selected_question_id' => $question_id,
+            'selected_class_id'    => $class_id,
+            'selected_section_id'  => $section_id,
+            'selected_evaluation_status' => $evaluation_status,
+            'selected_per_page'    => $per_page_value,
+            'current_page'         => $page,
+            'total_pages'          => $total_pages,
+            'total_rows'           => $total_rows,
+            'per_page'             => $per_page,
+            'page_start'           => $total_rows > 0 ? ($offset + 1) : 0,
+            'page_end'             => $total_rows > 0 ? min($total_rows, $offset + count($rows)) : 0,
+            'evaluation_rows'      => $rows,
+            'sch_setting'          => $this->sch_setting_detail,
+        );
+
+        $this->load->view('layout/header', $data);
+        $this->load->view('admin/games/evaluation', $data);
+        $this->load->view('layout/footer', $data);
+    }
+
+    public function save_evaluation()
+    {
+        $this->guard('game_evaluation', 'can_edit');
+        $answer_id = (int) $this->input->post('answer_id');
+        $marks     = $this->input->post('marks');
+        $remark    = $this->input->post('remark');
+
+        $answer_row = $this->games_model->getAttemptAnswerRow($answer_id);
+        if (empty($answer_row)) {
+            $this->json(array('status' => 0, 'message' => 'Answer record not found.'));
+            return;
+        }
+
+        $game = $this->games_model->getGame($answer_row['game_id']);
+        if (empty($game) || !$this->games_model->currentStaffCanManageGame($game['id'])) {
+            access_denied();
+        }
+
+        if ($marks === '' || $marks === null || !preg_match('/^[+-]?([0-9]*[.])?[0-9]+$/', (string) $marks)) {
+            $this->json(array('status' => 0, 'message' => 'Enter valid marks.'));
+            return;
+        }
+
+        $marks = (float) $marks;
+        if ($marks < 0 || $marks > (float) $answer_row['max_points']) {
+            $this->json(array('status' => 0, 'message' => 'Marks must be between 0 and ' . $answer_row['max_points'] . '.'));
+            return;
+        }
+
+        $saved = $this->games_model->saveDescriptiveEvaluation($answer_id, $marks, $remark, $this->customlib->getStaffID());
+        $this->json(array(
+            'status'  => $saved ? 1 : 0,
+            'message' => $saved ? 'Evaluation saved successfully.' : 'Could not save evaluation.',
+        ));
     }
 
     public function questions($game_id, $question_id = null)
@@ -193,7 +302,7 @@ class Games extends Admin_Controller
         }
 
         $data = array(
-            'title'         => 'Manage Questions',
+            'title'         => 'Manage Quiz Questions',
             'game'          => $game,
             'challenge'     => $challenge,
             'questions'     => $this->games_model->listQuestions($game_id),
@@ -258,7 +367,7 @@ class Games extends Admin_Controller
 
     public function assign($id)
     {
-        $this->guard('game', 'can_edit');
+        $this->guard('game_assign_view_student', 'can_view');
         if (!$this->games_model->currentStaffCanManageGame($id)) {
             access_denied();
         }
@@ -313,7 +422,7 @@ class Games extends Admin_Controller
 
     public function save_assignments()
     {
-        $this->guard('game', 'can_edit');
+        $this->guard('game_assign_view_student', 'can_edit');
 
         $game_id = (int) $this->input->post('game_id');
         if (!$this->games_model->currentStaffCanManageGame($game_id)) {
@@ -384,7 +493,8 @@ class Games extends Admin_Controller
         $status            = $this->input->post('status', true) === 'published' ? 'published' : 'draft';
         $available_from    = $this->normalizeDateTimeInput($this->input->post('available_from'));
         $available_to      = $this->normalizeDateTimeInput($this->input->post('available_to'));
-        $publish_result    = ($status === 'published' && $this->input->post('publish_result')) ? 1 : 0;
+        $can_publish_result = $this->rbac->hasPrivilege('game_publish_result', 'can_edit');
+        $publish_result    = ($can_publish_result && $status === 'published' && $this->input->post('publish_result')) ? 1 : 0;
         $score_policy      = $this->input->post('score_policy', true) ?: 'best_attempt';
         $submit_popup_mode = $this->input->post('submit_popup_mode', true) === 'confirm_only' ? 'confirm_only' : 'show_score';
 
@@ -435,7 +545,7 @@ class Games extends Admin_Controller
         ));
 
         if (empty($game_id)) {
-            return array('status' => false, 'message' => 'Could not create game.', 'errors' => array('game' => 'Could not create game.'));
+            return array('status' => false, 'message' => 'Could not create quiz.', 'errors' => array('game' => 'Could not create quiz.'));
         }
 
         $this->games_model->assignClassSections($game_id, $class_section_ids, $staff_id);
@@ -464,7 +574,7 @@ class Games extends Admin_Controller
 
         return array(
             'status'       => !empty($challenge_id),
-            'message'      => !empty($challenge_id) ? 'Game created successfully.' : 'Game created, but content could not be attached.',
+            'message'      => !empty($challenge_id) ? 'Quiz created successfully.' : 'Quiz created, but content could not be attached.',
             'id'           => $game_id,
             'challenge_id' => $challenge_id,
         );
@@ -479,7 +589,11 @@ class Games extends Admin_Controller
         $status            = $this->input->post('status', true) === 'published' ? 'published' : 'draft';
         $available_from    = $this->normalizeDateTimeInput($this->input->post('available_from'));
         $available_to      = $this->normalizeDateTimeInput($this->input->post('available_to'));
-        $publish_result    = ($status === 'published' && $this->input->post('publish_result')) ? 1 : 0;
+        $existing_challenge = $this->games_model->getPrimaryChallenge($id);
+        $can_publish_result = $this->rbac->hasPrivilege('game_publish_result', 'can_edit');
+        $publish_result    = $can_publish_result
+            ? (($status === 'published' && $this->input->post('publish_result')) ? 1 : 0)
+            : (!empty($existing_challenge['publish_result']) ? (int) $existing_challenge['publish_result'] : 0);
         $score_policy      = $this->input->post('score_policy', true) ?: 'best_attempt';
         $submit_popup_mode = $this->input->post('submit_popup_mode', true) === 'confirm_only' ? 'confirm_only' : 'show_score';
 
@@ -523,7 +637,7 @@ class Games extends Admin_Controller
 
         if ($saved_id) {
             $this->games_model->replaceClassSections($id, $class_section_ids, $staff_id);
-            $challenge = $this->games_model->getPrimaryChallenge($id);
+            $challenge = $existing_challenge;
             $game = $this->games_model->getGame($id);
             if (!empty($game)) {
                 $game_type = $this->games_model->getGameType($game['game_type_id']);
@@ -568,7 +682,7 @@ class Games extends Admin_Controller
 
         return array(
             'status'  => !empty($saved_id),
-            'message' => !empty($saved_id) ? 'Game updated successfully.' : 'Could not update game.',
+            'message' => !empty($saved_id) ? 'Quiz updated successfully.' : 'Could not update quiz.',
             'id'      => $saved_id,
         );
     }
@@ -582,7 +696,7 @@ class Games extends Admin_Controller
         $correct_json  = null;
         $correct       = '';
 
-        if (!in_array($question_type, array('mcq', 'image_choice', 'true_false', 'fill_blank', 'fill_blank_drag', 'drag_drop', 'word_arrangement', 'sentence_ordering', 'sequencing', 'matching', 'flashcard'), true)) {
+        if (!in_array($question_type, array('mcq', 'image_choice', 'true_false', 'fill_blank', 'fill_blank_drag', 'drag_drop', 'word_arrangement', 'sentence_ordering', 'sequencing', 'matching', 'flashcard', 'descriptive'), true)) {
             $errors['question_type'] = 'Select a valid question type.';
         }
 
@@ -723,6 +837,23 @@ class Games extends Admin_Controller
                 'match_mode'      => 'memory',
             );
             $ui_config['use_images'] = $ui_config['use_images'] || count(array_filter(array_column($pairs, 'right_media'))) > 0;
+        } elseif ($question_type === 'descriptive') {
+            $word_limit = (int) $this->input->post('descriptive_word_limit');
+            $answer_guidance = trim((string) $this->input->post('descriptive_guidance', true));
+            $placeholder = trim((string) $this->input->post('descriptive_placeholder', true));
+            $allow_attachment = $this->input->post('descriptive_allow_attachment') ? 1 : 0;
+
+            if ($word_limit < 0) {
+                $word_limit = 0;
+            }
+
+            $interaction['data'] = array(
+                'word_limit'        => $word_limit,
+                'answer_guidance'   => $answer_guidance,
+                'placeholder'       => $placeholder,
+                'allow_attachment'  => $allow_attachment,
+                'manual_evaluation' => true,
+            );
         }
 
         if (!empty($errors)) {
@@ -954,15 +1085,16 @@ class Games extends Admin_Controller
     private function renderIndex($buckets, $records)
     {
         $data = array(
-            'title'          => 'Games',
+            'title'          => 'Quiz',
             'upcoming_games' => $buckets['upcoming'],
             'closed_games'   => $buckets['closed'],
             'all_games'      => $records,
             'can_add'        => $this->rbac->hasPrivilege('game', 'can_add'),
             'can_edit'       => $this->rbac->hasPrivilege('game', 'can_edit'),
             'can_delete'     => $this->rbac->hasPrivilege('game', 'can_delete'),
-            'can_assign'     => $this->rbac->hasPrivilege('game', 'can_edit'),
+            'can_assign'     => $this->rbac->hasPrivilege('game_assign_view_student', 'can_view'),
             'can_questions'  => $this->rbac->hasPrivilege('game_challenge', 'can_edit'),
+            'can_evaluation' => $this->rbac->hasPrivilege('game_evaluation', 'can_view'),
             'can_reports'    => $this->rbac->hasPrivilege('game_report', 'can_view'),
             'bulk_delete_url' => $this->rbac->hasPrivilege('game', 'can_delete') ? site_url('admin/games/bulk_delete') : null,
         );
@@ -975,15 +1107,16 @@ class Games extends Admin_Controller
     private function renderCreate($errors, $old)
     {
         $data = array(
-            'title'          => 'Create Game',
+            'title'          => 'Create Quiz',
             'templates'      => $this->games_model->getTemplateGameTypes(),
             'class_sections' => $this->games_model->getClassSectionOptions(),
             'errors'         => $errors,
             'old'            => is_array($old) ? $old : array(),
             'form_action'    => site_url('admin/games/create'),
-            'submit_label'   => 'Create Game',
+            'submit_label'   => 'Create Quiz',
             'is_edit'        => false,
             'score_policies' => $this->scorePolicies(),
+            'can_publish_result' => $this->rbac->hasPrivilege('game_publish_result', 'can_edit'),
         );
         $this->load->view('layout/header', $data);
         $this->load->view('admin/games/create', $data);
@@ -1031,16 +1164,17 @@ class Games extends Admin_Controller
         }
 
         $data = array(
-            'title'          => 'Edit Game',
+            'title'          => 'Edit Quiz',
             'game'           => $game,
             'templates'      => $this->games_model->getTemplateGameTypes(),
             'class_sections' => $this->games_model->getClassSectionOptions(),
             'errors'         => $errors,
             'old'            => is_array($old) ? $old : array(),
             'form_action'    => site_url('admin/games/edit/' . $game['id']),
-            'submit_label'   => 'Update Game',
+            'submit_label'   => 'Update Quiz',
             'is_edit'        => true,
             'score_policies' => $this->scorePolicies(),
+            'can_publish_result' => $this->rbac->hasPrivilege('game_publish_result', 'can_edit'),
         );
         $this->load->view('layout/header', $data);
         $this->load->view('admin/games/create', $data);

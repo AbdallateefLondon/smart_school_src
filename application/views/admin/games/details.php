@@ -21,19 +21,26 @@ if (!empty($class_sections)) {
             <div class="col-md-12">
                 <div class="box box-primary">
                     <div class="box-header ptbnull">
-                        <h3 class="box-title titlefix">Game Details</h3>
+                        <h3 class="box-title titlefix">Quiz Details</h3>
                         <div class="box-tools pull-right">
                             <a href="<?php echo site_url('admin/games'); ?>" class="btn btn-default btn-sm">Back</a>
                             <?php if (!empty($can_edit)) { ?>
                                 <a href="<?php echo site_url('admin/games/edit/' . (int) $game['id']); ?>" class="btn btn-primary btn-sm"><i class="fa fa-pencil"></i> Edit</a>
-                                <?php if (!empty($can_assign)) { ?>
-                                    <a href="<?php echo site_url('admin/games/assign/' . (int) $game['id']); ?>" class="btn btn-primary btn-sm"><i class="fa fa-tag"></i> Assign Students</a>
-                                <?php } ?>
-                                <a href="<?php echo site_url('admin/games/questions/' . (int) $game['id']); ?>" class="btn btn-info btn-sm"><i class="fa fa-question-circle"></i> Manage Questions</a>
+                            <?php } ?>
+                            <?php if (!empty($can_assign)) { ?>
+                                <a href="<?php echo site_url('admin/games/assign/' . (int) $game['id']); ?>" class="btn btn-primary btn-sm"><i class="fa fa-tag"></i> Assign Students</a>
+                            <?php } ?>
+                            <?php if (!empty($can_questions)) { ?>
+                                <a href="<?php echo site_url('admin/games/questions/' . (int) $game['id']); ?>" class="btn btn-info btn-sm"><i class="fa fa-question-circle"></i> Manage Quiz Questions</a>
+                            <?php } ?>
+                            <?php if (!empty($can_evaluation)) { ?>
+                                <a href="<?php echo site_url('admin/games/evaluation/' . (int) $game['id']); ?>" class="btn btn-warning btn-sm"><i class="fa fa-pencil-square-o"></i> Descriptive Evaluation</a>
+                            <?php } ?>
+                            <?php if (!empty($can_reports)) { ?>
                                 <a href="<?php echo $report_url; ?>" class="btn btn-primary btn-sm"><i class="fa fa-bar-chart"></i> Reports</a>
                             <?php } ?>
                             <?php if (!empty($can_delete)) { ?>
-                                <form method="post" action="<?php echo site_url('admin/games/delete/' . (int) $game['id']); ?>" class="inline-delete-form" onsubmit="return confirm('Delete this game?');">
+                                <form method="post" action="<?php echo site_url('admin/games/delete/' . (int) $game['id']); ?>" class="inline-delete-form" onsubmit="return confirm('Delete this quiz?');">
                                     <button type="submit" class="btn btn-danger btn-sm"><i class="fa fa-trash"></i> Delete</button>
                                 </form>
                             <?php } ?>
@@ -45,7 +52,7 @@ if (!empty($class_sections)) {
                                 <table class="table table-striped">
                                     <tbody>
                                         <tr><th>Title</th><td><?php echo html_escape($game['title']); ?></td></tr>
-                                        <tr><th>Type</th><td><?php echo html_escape($game['game_type_name']); ?></td></tr>
+                                        <tr><th>Quiz Type</th><td><?php echo html_escape($game['game_type_name']); ?></td></tr>
                                         <tr><th>Difficulty</th><td><?php echo html_escape(ucfirst(!empty($game['difficulty']) ? $game['difficulty'] : 'easy')); ?></td></tr>
                                         <tr><th>Status</th><td><span class="label <?php echo $status_class; ?>"><?php echo html_escape(ucfirst($game['status'])); ?></span></td></tr>
                                         <tr><th>Active</th><td><span class="label <?php echo $active_class; ?>"><?php echo (int) $game['is_active'] === 1 ? 'Active' : 'Inactive'; ?></span></td></tr>
@@ -106,7 +113,7 @@ if (!empty($class_sections)) {
 
             <div class="col-md-12">
                 <div class="box box-primary">
-                    <div class="box-header ptbnull"><h3 class="box-title titlefix">Challenges</h3></div>
+                    <div class="box-header ptbnull"><h3 class="box-title titlefix">Quiz Activities</h3></div>
                     <div class="box-body table-responsive">
                         <table class="table table-striped table-bordered">
                             <thead><tr><th>Title</th><th>Type</th><th>Max Attempts</th><th>Time Limit</th><th>Status</th><th>Start</th><th>End</th></tr></thead>
@@ -131,10 +138,10 @@ if (!empty($class_sections)) {
             <div class="col-md-12">
                 <div class="box box-primary">
                     <div class="box-header ptbnull">
-                        <h3 class="box-title titlefix">Questions</h3>
-                        <?php if (!empty($can_edit)) { ?>
+                        <h3 class="box-title titlefix">Quiz Questions</h3>
+                        <?php if (!empty($can_questions)) { ?>
                             <div class="box-tools pull-right">
-                                <a href="<?php echo site_url('admin/games/questions/' . (int) $game['id']); ?>" class="btn btn-primary btn-sm">Manage Questions</a>
+                                <a href="<?php echo site_url('admin/games/questions/' . (int) $game['id']); ?>" class="btn btn-primary btn-sm">Manage Quiz Questions</a>
                             </div>
                         <?php } ?>
                     </div>
@@ -153,7 +160,7 @@ if (!empty($class_sections)) {
                             </tbody>
                         </table>
                         <?php if (empty($questions)) { ?>
-                            <p class="text-muted">No questions have been added yet.</p>
+                            <p class="text-muted">No quiz questions have been added yet.</p>
                         <?php } ?>
                     </div>
                 </div>

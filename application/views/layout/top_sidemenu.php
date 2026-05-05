@@ -40,7 +40,14 @@
 
                     ?>
                                     <div class="card-sidebar">
-                                        <h4><i class="<?php echo $side_list_value->icon; ?>"></i> <?php echo $this->lang->line($side_list_value->lang_key); ?></h4>
+                                        <?php
+                                        $quick_menu_label = $this->lang->line($side_list_value->lang_key);
+                                        if ($quick_menu_label === false || $quick_menu_label === '') {
+                                            $quick_menu_fallback = !empty($side_list_value->menu) ? $side_list_value->menu : $side_list_value->lang_key;
+                                            $quick_menu_label = ucwords(str_replace('_', ' ', $quick_menu_fallback));
+                                        }
+                                        ?>
+                                        <h4><i class="<?php echo $side_list_value->icon; ?>"></i> <?php echo $quick_menu_label; ?></h4>
 
                                         <?php
 
@@ -83,7 +90,14 @@
 
                                                 ?>
                                                         <li>
-                                                            <a href="<?php echo site_url($submenu_value->url); ?>"> <?php echo $this->lang->line($submenu_value->lang_key); ?></a>
+                                                            <?php
+                                                            $quick_submenu_label = $this->lang->line($submenu_value->lang_key);
+                                                            if ($quick_submenu_label === false || $quick_submenu_label === '') {
+                                                                $quick_submenu_fallback = !empty($submenu_value->menu) ? $submenu_value->menu : $submenu_value->lang_key;
+                                                                $quick_submenu_label = ucwords(str_replace('_', ' ', $quick_submenu_fallback));
+                                                            }
+                                                            ?>
+                                                            <a href="<?php echo site_url($submenu_value->url); ?>"> <?php echo $quick_submenu_label; ?></a>
                                                         </li>
 
                                                 <?php

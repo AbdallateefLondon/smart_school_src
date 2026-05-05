@@ -44,13 +44,13 @@ $render_game_cell = function ($record, $column_key) {
                         <?php if (!empty($can_add) || !empty($bulk_delete_url)) { ?>
                             <div class="box-tools pull-right">
                                 <?php if (!empty($bulk_delete_url)) { ?>
-                                    <button type="submit" form="bulkDeleteGamesForm" class="btn btn-danger btn-sm" id="bulkDeleteGamesBtn" disabled onclick="return confirm('Delete selected games?');">
+                                    <button type="submit" form="bulkDeleteGamesForm" class="btn btn-danger btn-sm" id="bulkDeleteGamesBtn" disabled onclick="return confirm('Delete selected quizzes?');">
                                         <i class="fa fa-trash"></i> Delete Selected
                                     </button>
                                 <?php } ?>
                                 <?php if (!empty($can_add)) { ?>
                                     <a href="<?php echo site_url('admin/games/create'); ?>" class="btn btn-primary btn-sm">
-                                        <i class="fa fa-plus"></i> New Game
+                                        <i class="fa fa-plus"></i> New Quiz
                                     </a>
                                 <?php } ?>
                             </div>
@@ -59,7 +59,7 @@ $render_game_cell = function ($record, $column_key) {
                     <div class="box-body">
                         <?php if (!empty($bulk_delete_url)) { ?>
                             <div class="games-list-toolbar">
-                                <span class="text-muted">Select multiple games, then delete them in one action.</span>
+                                <span class="text-muted">Select multiple quizzes, then delete them in one action.</span>
                                 <span class="pull-right selected-count" id="selectedGamesCount">0 selected</span>
                             </div>
                         <?php } ?>
@@ -103,7 +103,7 @@ $render_game_cell = function ($record, $column_key) {
                                                             <a href="<?php echo $row_actions['questions'] . (int) $record['id']; ?>" class="btn btn-info btn-xs" title="Manage Questions"><i class="fa fa-question-circle"></i></a>
                                                         <?php } ?>
                                                         <?php if (!empty($row_actions['delete'])) { ?>
-                                                            <form method="post" action="<?php echo $row_actions['delete'] . (int) $record['id']; ?>" class="inline-delete-form" onsubmit="return confirm('Delete this game?');">
+                                                            <form method="post" action="<?php echo $row_actions['delete'] . (int) $record['id']; ?>" class="inline-delete-form" onsubmit="return confirm('Delete this quiz?');">
                                                                 <button type="submit" class="btn btn-danger btn-xs" title="Delete"><i class="fa fa-trash"></i></button>
                                                             </form>
                                                         <?php } ?>

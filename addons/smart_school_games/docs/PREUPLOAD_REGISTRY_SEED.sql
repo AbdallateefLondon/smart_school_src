@@ -3,11 +3,11 @@ INSERT INTO `addons`
 SELECT
     70011001,
     'backend/images/default.jpg',
-    'Smart School Educational Games',
+    'Smart School Quiz System',
     'smart-school-games-config',
     'ssgames',
     'smart_school_games',
-    'Educational Games and Simulation Library addon for Smart School.',
+    'Smart School Quiz System addon with scheduling, reporting, descriptive evaluation, and simulation library support.',
     0.00,
     NULL,
     'https://github.com/AbdallateefLondon/smart-school-games-module',

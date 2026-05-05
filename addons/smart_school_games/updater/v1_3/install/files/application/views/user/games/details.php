@@ -12,6 +12,15 @@ $difficulty = !empty($game['difficulty']) ? $game['difficulty'] : 'easy';
 $difficulty_class = $difficulty === 'hard' ? 'label-danger' : ($difficulty === 'medium' ? 'label-warning' : 'label-success');
 $primary_challenge = !empty($game['featured_challenge']) ? $game['featured_challenge'] : (!empty($game['challenges']) ? $game['challenges'][0] : array());
 $access_state = isset($access_state) && is_array($access_state) ? $access_state : array('allowed' => false, 'status' => 'inactive', 'message' => '');
+$my_scores = !empty($game['my_scores']) && is_array($game['my_scores']) ? $game['my_scores'] : array();
+$leaderboard_rows = !empty($game['leaderboard']) && is_array($game['leaderboard']) ? $game['leaderboard'] : array();
+$published_attempt_reviews = !empty($game['published_attempt_reviews']) && is_array($game['published_attempt_reviews']) ? $game['published_attempt_reviews'] : array();
+$level_summary = isset($level_summary) && is_array($level_summary) ? $level_summary : array(
+    'level_tier' => 'basic',
+    'level_label' => 'Level 1 - Explorer',
+    'total_points' => 0,
+    'progress_percent' => 0,
+);
 ?>
 <div class="content-wrapper games-theme">
 <?php $this->load->view('games/theme_css'); ?>
@@ -22,7 +31,7 @@ $access_state = isset($access_state) && is_array($access_state) ? $access_state 
                     <div class="box-header ptbnull">
                         <h3 class="box-title titlefix"><i class="fa fa-gamepad"></i> <?php echo html_escape($game['title']); ?></h3>
                         <div class="box-tools pull-right">
-                            <a href="<?php echo site_url('user/games'); ?>" class="btn btn-default btn-sm">Back to Library</a>
+                            <a href="<?php echo site_url('user/games'); ?>" class="btn btn-default btn-sm">Back to Quiz Library</a>
                         </div>
                     </div>
                     <div class="box-body">
@@ -46,7 +55,7 @@ $access_state = isset($access_state) && is_array($access_state) ? $access_state 
                             <p class="text-muted"><i class="fa fa-calendar"></i> Available: <?php echo html_escape(!empty($primary_challenge['start_at']) ? $primary_challenge['start_at'] : 'Now'); ?><?php echo !empty($primary_challenge['end_at']) ? ' to ' . html_escape($primary_challenge['end_at']) : ''; ?></p>
                         <?php } ?>
                         <?php if (!empty($primary_challenge['time_limit_seconds'])) { ?>
-                            <p class="text-muted"><i class="fa fa-clock-o"></i> A countdown timer will appear when you start playing.</p>
+                            <p class="text-muted"><i class="fa fa-clock-o"></i> A countdown timer will appear when you start the quiz.</p>
                         <?php } ?>
                         <?php if (!empty($access_state['message']) && empty($access_state['allowed'])) { ?>
                             <div class="alert alert-info"><?php echo html_escape($access_state['message']); ?></div>
@@ -57,7 +66,7 @@ $access_state = isset($access_state) && is_array($access_state) ? $access_state 
                     </div>
                     <div class="box-footer">
                         <?php if (!empty($primary_challenge) && !empty($access_state['allowed'])) { ?>
-                            <a href="<?php echo site_url('user/games/play/' . (int) $primary_challenge['id']); ?>" class="btn btn-success"><i class="fa fa-play"></i> Enter Game</a>
+                            <a href="<?php echo site_url('user/games/play/' . (int) $primary_challenge['id']); ?>" class="btn btn-success"><i class="fa fa-play"></i> Start Quiz</a>
                         <?php } elseif (!empty($access_state['status']) && $access_state['status'] === 'not_assigned') { ?>
                             <button type="button" class="btn btn-default" disabled>Not Assigned</button>
                         <?php } elseif (!empty($access_state['status']) && $access_state['status'] === 'attempts_exhausted') { ?>
@@ -65,9 +74,9 @@ $access_state = isset($access_state) && is_array($access_state) ? $access_state 
                         <?php } elseif ($status === 'upcoming' || (!empty($access_state['status']) && $access_state['status'] === 'upcoming')) { ?>
                             <button type="button" class="btn btn-default" disabled>Coming Soon</button>
                         <?php } elseif ($status === 'ended' || (!empty($access_state['status']) && $access_state['status'] === 'ended')) { ?>
-                            <button type="button" class="btn btn-default" disabled>Game Ended</button>
+                            <button type="button" class="btn btn-default" disabled>Quiz Closed</button>
                         <?php } else { ?>
-                            <button type="button" class="btn btn-default" disabled>No Published Challenge</button>
+                            <button type="button" class="btn btn-default" disabled>No Published Quiz Activity</button>
                         <?php } ?>
                     </div>
                 </div>
@@ -78,7 +87,7 @@ $access_state = isset($access_state) && is_array($access_state) ? $access_state 
                         <table class="table table-striped table-bordered">
                             <thead><tr><th>Challenge</th><th>Score</th><th>Points</th><th>Percentage</th><th>Published</th></tr></thead>
                             <tbody>
-                                <?php foreach ($game['my_scores'] as $score) { ?>
+                                <?php foreach ($my_scores as $score) { ?>
                                     <tr>
                                         <td><?php echo html_escape($score['challenge_title']); ?></td>
                                         <td><?php echo html_escape($score['score']); ?></td>
@@ -89,13 +98,46 @@ $access_state = isset($access_state) && is_array($access_state) ? $access_state 
                                 <?php } ?>
                             </tbody>
                         </table>
-                        <?php if (empty($game['my_scores'])) { ?>
+                        <?php if (empty($my_scores)) { ?>
                             <p class="text-muted">
-                                <?php echo !empty($game['has_hidden_scores']) ? 'Your results will appear here after your teacher publishes them.' : 'You have not submitted this game yet.'; ?>
+                                <?php echo !empty($game['has_hidden_scores']) ? 'Your results will appear here after your teacher finishes evaluation and publishes them.' : 'You have not submitted this quiz yet.'; ?>
                             </p>
                         <?php } ?>
                     </div>
                 </div>
+
+                <?php if (!empty($published_attempt_reviews)) { ?>
+                    <div class="box box-primary">
+                        <div class="box-header ptbnull"><h3 class="box-title titlefix">Teacher Feedback</h3></div>
+                        <div class="box-body">
+                            <?php foreach ($published_attempt_reviews as $attempt) { ?>
+                                <div class="published-review">
+                                    <h4>Attempt <?php echo (int) $attempt['attempt_no']; ?> <small><?php echo html_escape($attempt['percentage']); ?>%</small></h4>
+                                    <?php foreach ((array) $attempt['review']['details'] as $detail) { ?>
+                                        <?php if ($detail['question_type'] !== 'descriptive') { continue; } ?>
+                                        <div class="review-answer-card">
+                                            <strong><?php echo html_escape($detail['question_text']); ?></strong>
+                                            <div class="review-answer-block">
+                                                <span class="text-muted">Your Answer</span>
+                                                <div><?php echo nl2br(html_escape(is_array($detail['student_answer']) ? implode("\n", $detail['student_answer']) : $detail['student_answer'])); ?></div>
+                                            </div>
+                                            <div class="review-answer-block">
+                                                <span class="text-muted">Marks Awarded</span>
+                                                <div><?php echo html_escape($detail['earned_points']); ?> / <?php echo html_escape($detail['points']); ?></div>
+                                            </div>
+                                            <?php if (!empty($detail['teacher_remark'])) { ?>
+                                                <div class="review-answer-block">
+                                                    <span class="text-muted">Teacher Remark</span>
+                                                    <div><?php echo nl2br(html_escape($detail['teacher_remark'])); ?></div>
+                                                </div>
+                                            <?php } ?>
+                                        </div>
+                                    <?php } ?>
+                                </div>
+                            <?php } ?>
+                        </div>
+                    </div>
+                <?php } ?>
             </div>
 
             <div class="col-md-4">
@@ -114,7 +156,7 @@ $access_state = isset($access_state) && is_array($access_state) ? $access_state 
                         <table class="table table-striped table-bordered">
                             <thead><tr><th>Rank</th><th>Student</th><th>Points</th><th>Level</th></tr></thead>
                             <tbody>
-                                <?php foreach (array_slice($game['leaderboard'], 0, 10) as $row) { ?>
+                                <?php foreach (array_slice($leaderboard_rows, 0, 10) as $row) { ?>
                                     <tr>
                                         <td><?php echo html_escape($row['rank_position']); ?></td>
                                         <td><?php echo html_escape($row['student_name']); ?></td>
@@ -124,7 +166,7 @@ $access_state = isset($access_state) && is_array($access_state) ? $access_state 
                                 <?php } ?>
                             </tbody>
                         </table>
-                        <?php if (empty($game['leaderboard'])) { ?>
+                        <?php if (empty($leaderboard_rows)) { ?>
                             <p class="text-muted">The leaderboard will appear after students submit attempts.</p>
                         <?php } ?>
                     </div>
@@ -133,7 +175,7 @@ $access_state = isset($access_state) && is_array($access_state) ? $access_state 
                 <div class="box box-primary">
                     <div class="box-header ptbnull"><h3 class="box-title titlefix">How It Works</h3></div>
                     <div class="box-body">
-                        <p class="text-muted">Questions stay hidden until you enter the game. Review the instructions above, then start when you are ready.</p>
+                        <p class="text-muted">Questions stay hidden until you enter the quiz. Review the instructions above, then start when you are ready.</p>
                     </div>
                 </div>
             </div>
@@ -148,6 +190,10 @@ $access_state = isset($access_state) && is_array($access_state) ? $access_state 
 .game-detail-stats .col-sm-3:last-child { border-right: 0; }
 .game-detail-stats strong { display: block; font-size: 18px; }
 .game-detail-stats span { display: block; color: var(--games-muted-color); }
+.published-review { border-top: 1px solid var(--games-border-color); padding-top: 12px; margin-top: 12px; }
+.published-review:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.review-answer-card { border: 1px solid var(--games-border-color); border-radius: 4px; background: var(--games-soft-bg); padding: 12px; margin-bottom: 12px; }
+.review-answer-block { margin-top: 8px; }
 @media (max-width: 767px) {
     .game-detail-stats .col-sm-3 { border-right: 0; margin-bottom: 10px; }
     .game-hero-image { height: 180px; }

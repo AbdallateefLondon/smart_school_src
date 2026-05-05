@@ -5,7 +5,7 @@
 $old_game_type_id = isset($old['game_type_id']) ? $old['game_type_id'] : '';
 $old_sections     = isset($old['class_section_ids']) && is_array($old['class_section_ids']) ? $old['class_section_ids'] : array();
 $form_action      = isset($form_action) ? $form_action : site_url('admin/games/create');
-$submit_label     = isset($submit_label) ? $submit_label : 'Create Game';
+$submit_label     = isset($submit_label) ? $submit_label : 'Create Quiz';
 $is_edit          = !empty($is_edit);
 $class_options    = array();
 $section_options  = array();
@@ -67,6 +67,7 @@ $selected_score_policy = isset($old['score_policy']) ? $old['score_policy'] : 'b
 $submit_popup_mode = isset($old['submit_popup_mode']) ? $old['submit_popup_mode'] : 'show_score';
 $publish_result = !empty($old['publish_result']);
 $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_active'] === 1;
+$can_publish_result = !empty($can_publish_result);
 ?>
 <div class="content-wrapper games-theme">
 <?php $this->load->view('games/theme_css'); ?>
@@ -88,7 +89,7 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                     <?php } ?>
                     <div class="box box-primary">
                         <div class="box-header ptbnull">
-                            <h3 class="box-title titlefix">Step 1: Select Game Template</h3>
+                            <h3 class="box-title titlefix">Step 1: Select Quiz Template</h3>
                             <div class="box-tools pull-right">
                                 <a href="<?php echo site_url('admin/games'); ?>" class="btn btn-default btn-sm">Back</a>
                             </div>
@@ -99,7 +100,7 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                                     <div class="builder-intro-main">
                                         <span class="builder-step-badge">1</span>
                                         <div>
-                                            <strong>Choose a guided activity template</strong>
+                                            <strong>Choose a guided quiz template</strong>
                                             <span>Select one supported template, then configure scheduling, assignment, questions, and results behavior.</span>
                                         </div>
                                     </div>
@@ -115,25 +116,21 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                                 </div>
                             </div>
                             <?php if (empty($templates_by_category)) { ?>
-                                <div class="alert alert-warning">No creatable game templates are active.</div>
+                                <div class="alert alert-warning">No creatable quiz templates are active.</div>
                             <?php } else { ?>
                                 <div class="row">
                                     <div class="col-md-5">
                                         <div class="form-group">
-                                            <label>Game Template</label><small class="req"> *</small>
+                                            <label>Quiz Template</label><small class="req"> *</small>
                                             <select name="game_type_id" id="game_template_select" class="form-control">
                                                 <option value="">Select Template</option>
-                                                <?php foreach ($templates_by_category as $category => $category_templates) { ?>
-                                                    <optgroup label="<?php echo html_escape($category); ?>">
-                                                        <?php foreach ($category_templates as $template) { ?>
-                                                            <option value="<?php echo (int) $template['id']; ?>" data-engine="<?php echo html_escape($template['engine_key']); ?>" <?php echo (string) $template['id'] === (string) $old_game_type_id ? 'selected' : ''; ?>>
-                                                                <?php echo html_escape($template['name']); ?>
-                                                            </option>
-                                                        <?php } ?>
-                                                    </optgroup>
+                                                <?php foreach ($templates as $template) { ?>
+                                                    <option value="<?php echo (int) $template['id']; ?>" data-engine="<?php echo html_escape($template['engine_key']); ?>" <?php echo (string) $template['id'] === (string) $old_game_type_id ? 'selected' : ''; ?>>
+                                                        <?php echo html_escape($template['name']); ?>
+                                                    </option>
                                                 <?php } ?>
                                             </select>
-                                            <p class="text-muted small">Use the dropdown to keep template selection quick, clear, and easy to review.</p>
+                                            <p class="text-muted small">The dropdown shows only quiz template names. Details appear in the preview panel after selection.</p>
                                         </div>
                                     </div>
                                     <div class="col-md-7">
@@ -175,14 +172,14 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                 <div class="col-md-12">
                     <div class="box box-primary">
                         <div class="box-header ptbnull">
-                            <h3 class="box-title titlefix">Step 2: Configure Game</h3>
+                            <h3 class="box-title titlefix">Step 2: Configure Quiz</h3>
                         </div>
                         <div class="box-body">
                             <div class="row">
                                 <div class="form-group col-md-6">
                                     <label>Title</label><small class="req"> *</small>
                                     <input type="text" name="title" class="form-control" value="<?php echo html_escape(isset($old['title']) ? $old['title'] : ''); ?>" placeholder="Example: Grade 1 Science Quiz">
-                                    <p class="text-muted small">The student-facing title used in the Games library and reports.</p>
+                                    <p class="text-muted small">The student-facing title used in the Quiz library and reports.</p>
                                 </div>
                                 <div class="form-group col-md-3">
                                     <label>Difficulty</label>
@@ -194,9 +191,9 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                                     <p class="text-muted small">A simple label shown in the library and details pages.</p>
                                 </div>
                                 <div class="form-group col-md-3">
-                                    <label>Game Image</label>
+                                    <label>Quiz Cover Image</label>
                                     <input type="text" name="image" class="form-control" value="<?php echo html_escape(isset($old['image']) ? $old['image'] : ''); ?>" placeholder="Image URL or uploads path">
-                                    <p class="text-muted small">Optional preview image shown in the student library.</p>
+                                    <p class="text-muted small">Optional preview image shown in the student quiz library.</p>
                                 </div>
 
                                 <div class="form-group col-md-6">
@@ -218,7 +215,7 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                                     <select id="game_class_section_id" name="class_section_ids[]" class="form-control" <?php echo empty($class_sections) ? 'disabled' : ''; ?>>
                                         <option value="">Select Section</option>
                                     </select>
-                                    <p class="text-muted small">The game is published to this class/section, then students are assigned individually in the next step.</p>
+                                    <p class="text-muted small">The quiz is published to this class/section, then students are assigned individually in the next step.</p>
                                 </div>
 
                                 <div class="form-group col-md-3">
@@ -235,12 +232,12 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                                         <input type="text" name="available_to" id="available_to" class="form-control datetime_twelve_hour" value="<?php echo html_escape($available_to); ?>" placeholder="Select end date and time">
                                         <span class="input-group-addon"><i class="fa fa-calendar"></i></span>
                                     </div>
-                                    <p class="text-muted small">After this time, the game moves to the closed state.</p>
+                                <p class="text-muted small">After this time, the quiz moves to the closed state.</p>
                                 </div>
                                 <div class="form-group col-md-3">
                                     <label>Max Attempts</label>
                                     <input type="number" min="1" name="max_attempts" class="form-control" value="<?php echo html_escape(isset($old['max_attempts']) ? $old['max_attempts'] : '1'); ?>">
-                                    <p class="text-muted small">How many times a student can submit this game.</p>
+                                    <p class="text-muted small">How many times a student can submit this quiz.</p>
                                 </div>
                                 <div class="form-group col-md-3">
                                     <label>Time Limit (Seconds)</label>
@@ -263,7 +260,7 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                                         <option value="draft" <?php echo (!isset($old['status']) || $old['status'] !== 'published') ? 'selected' : ''; ?>>Save Draft</option>
                                         <option value="published" <?php echo (isset($old['status']) && $old['status'] === 'published') ? 'selected' : ''; ?>>Publish</option>
                                     </select>
-                                    <p class="text-muted small">Published games can appear to assigned students during the availability window.</p>
+                                    <p class="text-muted small">Published quizzes can appear to assigned students during the availability window.</p>
                                 </div>
                                 <div class="form-group col-md-4">
                                     <label>Finish Popup</label>
@@ -279,17 +276,23 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                                         <option value="1" <?php echo $is_active ? 'selected' : ''; ?>>Yes</option>
                                         <option value="0" <?php echo !$is_active ? 'selected' : ''; ?>>No</option>
                                     </select>
-                                    <p class="text-muted small">Inactive games remain hidden even if they are published.</p>
+                                    <p class="text-muted small">Inactive quizzes remain hidden even if they are published.</p>
                                 </div>
 
                                 <div class="form-group col-md-12">
-                                    <div class="checkbox">
-                                        <label>
-                                            <input type="checkbox" name="publish_result" value="1" <?php echo $publish_result ? 'checked' : ''; ?>>
-                                            Publish results to students automatically
-                                        </label>
-                                    </div>
-                                    <p class="text-muted small">If disabled, scores are stored for reports and rankings, but student-facing result pages stay unpublished.</p>
+                                    <?php if ($can_publish_result) { ?>
+                                        <div class="checkbox">
+                                            <label>
+                                                <input type="checkbox" name="publish_result" value="1" <?php echo $publish_result ? 'checked' : ''; ?>>
+                                                Publish results to students automatically
+                                            </label>
+                                        </div>
+                                        <p class="text-muted small">If disabled, scores are stored for reports and rankings, but student-facing result pages stay unpublished.</p>
+                                    <?php } else { ?>
+                                        <div class="alert alert-info mb0">
+                                            Result publishing is controlled by a role-based permission. This quiz will keep student-facing results hidden until an authorized staff member publishes them.
+                                        </div>
+                                    <?php } ?>
                                 </div>
 
                                 <div class="form-group col-md-12">
@@ -299,8 +302,8 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                                 </div>
                                 <div class="form-group col-md-12">
                                     <label>Description</label>
-                                    <textarea name="description" id="description" class="form-control" rows="4" placeholder="Optional game summary."><?php echo html_escape(isset($old['description']) ? $old['description'] : ''); ?></textarea>
-                                    <p class="text-muted small">A short summary for the Games library, details page, and print/report output.</p>
+                                <textarea name="description" id="description" class="form-control" rows="4" placeholder="Optional quiz summary."><?php echo html_escape(isset($old['description']) ? $old['description'] : ''); ?></textarea>
+                                    <p class="text-muted small">A short summary for the Quiz library, details page, and print/report output.</p>
                                 </div>
                             </div>
                         </div>
@@ -315,8 +318,8 @@ $is_active = !array_key_exists('is_active', (array) $old) || (int) $old['is_acti
                         </div>
                         <div class="box-body">
                             <p class="text-muted">
-                                After saving the game, continue to the question manager to build the activity content.
-                                Then open the student assignment page to choose exactly who should see the game, just like Online Exams.
+                                After saving the quiz, continue to the question manager to build the activity content.
+                                Then open the student assignment page to choose exactly who should see the quiz, just like Online Exams.
                             </p>
                         </div>
                         <div class="box-footer">

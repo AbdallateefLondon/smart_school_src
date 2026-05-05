@@ -1,53 +1,77 @@
 # Update Guide
 
-Use this guide when updating an existing Educational Games installation to `v1.3`.
+This guide covers upgrading older installed Quiz / Games addon versions to `v1.4`.
 
-## 1. Update Artifact
+## 1. Supported Upgrade Cases
 
-- `build/smart_school_games_addon_v1_3/update_upload/smart_school_games.zip`
+`v1.4` is prepared to update from:
 
-## 2. Expected Source Version
+- `v1.2`
+- `v1.3`
+- partially customized installs that still use the same addon directory and product id
 
-This update package is intended for existing Smart School Games addon installations, especially `v1.2`, that already have:
+## 2. Use the Update Upload Zip
 
-- addon registry row present
-- Games tables already created
-- addon directory `smart_school_games`
+Upload:
 
-## 3. Update Flow
+- `update_upload/smart_school_games.zip`
 
-1. Back up your database.
-2. Back up the current Smart School codebase.
+Do not use the install zip for an already installed addon.
+
+## 3. Update Package Structure
+
+The update zip contains:
+
+- `addon_info.json`
+- `docs/`
+- `updater/`
+
+The updater includes cumulative paths so Smart School can step through older versions as needed:
+
+- `updater/v1_2`
+- `updater/v1_3`
+- `updater/v1_4`
+
+## 4. Recommended Update Process
+
+1. Back up the database.
+2. Back up the current `addons/smart_school_games` directory if it exists.
 3. Open `Admin > Addons`.
-4. Upload `smart_school_games.zip` from `update_upload`.
-5. Run the addon update.
-6. Confirm the update path used by Smart School is:
-   - `./addons/smart_school_games/updater/v1_3`
+4. Upload the update zip.
+5. Click `Update`.
+6. Wait for Smart School to finish the sequential updater stages.
+7. Refresh the admin session.
 
-## 4. What the Update Includes
+## 5. What the Update Covers
 
-- latest Games controllers, model, libraries, views, and language files
-- reports integration files
-- addon lifecycle compatibility files
-- refreshed addon metadata
-- updated uninstall manifests
+The update path refreshes:
 
-## 5. Recommended Post-update Checks
+- Quiz runtime files
+- RBAC categories and role-permission seeds
+- report integration files
+- Quiz wording in shared UI files
+- descriptive-question support and related table handling
+- result visibility / publishing behavior
+- report and evaluation workflow
 
-Check these after updating:
+## 6. Post-update Verification
 
-- addon still appears installed normally
-- admin Games menu still appears
-- report screen works from `Report > Games`
-- student Games Library loads
-- scheduling and result publication behavior still work
+Confirm:
 
-## 6. If the Update Appears Successful but Menus Do Not Appear
+- `addons.current_version = 1.4`
+- admin Quiz pages load
+- student Quiz library loads
+- reports load
+- evaluation page loads for permitted users
+- hidden results can become visible after publishing is enabled later
 
-Check:
+## 7. If Updating from a Broken Older State
 
-- `permission_group` / `permission_category` rows
-- `sidebar_menus` / `sidebar_sub_menus`
-- whether the Smart School SQL runner stopped on an error
+If an older installation had:
 
-Use `TROUBLESHOOTING.md` for the full checklist.
+- addon uninstall state issues
+- missing sidebar rows
+- hidden historical results
+- stale permission rows
+
+`v1.4` is intended to normalize those areas, but use `TROUBLESHOOTING.md` if the legacy environment is already inconsistent before the update starts.

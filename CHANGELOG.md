@@ -1,50 +1,57 @@
 # Changelog
 
+## v1.4
+
+### Product and workflow
+
+- finalized Quiz-first wording across the module, menus, reports, and student library
+- improved student Quiz Library filtering with Quiz Type, availability filters, and title search
+- polished theme-safe input and control styling for light and dark Smart School themes
+
+### Descriptive questions and evaluation
+
+- added descriptive / written-answer question type
+- added descriptive answer storage per attempt and per question
+- added teacher manual evaluation page with marks and remarks
+- added evaluation filters, status filtering, answers-per-page, and pagination
+- added descriptive answer rich-text editor support
+- added descriptive attachment upload with platform file validation
+- added teacher attachment view/download actions in evaluation and reports
+
+### Results, reports, and publishing
+
+- fixed submit pipeline so attempts are not silently consumed without stored answer records
+- improved student feedback visibility and publish-state transitions
+- fixed historical hidden results so they become visible after publishing is enabled later
+- fixed published timestamp handling for historically hidden results
+- improved participant, leaderboard, and detailed-attempt reporting logic
+- improved student attempt-history display so published attempts can be reviewed correctly
+
+### Scheduling and attempts
+
+- retained the corrected Smart School / Online Exam-style time handling
+- kept attempt consumption tied to actual quiz entry
+- preserved best-score-per-quiz progression logic
+
+### RBAC and ownership
+
+- added fine-grained Quiz permissions for assignment, evaluation, and result publishing
+- fixed direct-URL assignment access leakage
+- aligned teacher ownership restrictions with Smart School Teacher Restricted Mode
+- prevented request-time permission reseeding from overwriting role changes
+
+### Packaging and lifecycle
+
+- refreshed addon metadata to `v1.4`
+- added cumulative updater path through `v1_4`
+- refreshed install/update SQL and package manifests
+- rebuilt clean install/update archives for Addons menu compatibility
+
 ## v1.3
 
-### Product and workflow upgrades
+- final Smart School-native Quiz / Games integration release
+- scheduling, assignment, reporting, publishing, attempts, and simulation library foundations
 
-- rebuilt Games management closer to Smart School Online Exam behavior
-- added upcoming / closed lifecycle handling
-- added assignment flow for class -> section -> selected students
-- integrated Games reporting into the main Reports area
-- added student result drill-down and printable report flow
+## v1.2
 
-### Scheduling and visibility
-
-- aligned time parsing and runtime availability with Smart School datetime handling
-- fixed incorrect saved date/time values
-- fixed edit roundtrip so saved times stay loaded
-- fixed timezone-sensitive access so games become available at the intended school time
-
-### Results and attempts
-
-- attempts are now consumed when the student enters the game
-- open attempts resume correctly instead of allowing attempt bypass
-- submit flow redirects students back to the Games Library
-- submit confirmation now shows answered / unanswered counts
-- result popup behavior is teacher-configurable
-- hidden historical scores become visible if publishing is enabled later
-- progression now uses the best score per game instead of summing every attempt
-
-### Assignment and data integrity
-
-- unassigning a student now removes that student’s game attempts, scores, achievements, and leaderboard history for that game
-- reassigning the same student starts them with a clean game state
-- editing a game no longer reinterprets earlier student results
-
-### UI and UX
-
-- removed pre-start question preview from the student game details page
-- removed gameplay sidebar distractions such as My Scores, My Progress, and Leaderboard from the active play screen
-- improved Create Game flow and template selection
-- expanded simulation library to a larger fixed educational lab set
-- replaced generic rank display with combined academic ladder labels such as `Level 1 - Explorer`
-- removed `Recent Achievements` from the teacher Game Details page so reports remain the single source for that data
-
-### Addon lifecycle and packaging
-
-- fixed uninstall state reset so Smart School returns the addon to `Install` state after uninstall
-- fixed install-success-without-visible-menu failure by correcting installer SQL integration
-- added shared core lifecycle compatibility files to the addon package
-- added full final v1.3 install/update/manual/troubleshooting documentation
+- initial Smart School addon packaging and lifecycle stabilization release

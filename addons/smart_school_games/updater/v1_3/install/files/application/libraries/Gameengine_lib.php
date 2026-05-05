@@ -64,7 +64,7 @@ class Gameengine_lib
         );
     }
 
-    public function buildAttemptReview($challenge, $raw_result)
+    public function buildAttemptReview($challenge, $raw_result, $answer_rows = array())
     {
         if (is_string($raw_result)) {
             $raw_result = json_decode($raw_result, true);
@@ -86,10 +86,10 @@ class Gameengine_lib
             );
         }
 
-        return $this->calculateQuestionScore($challenge['questions'], $raw_result);
+        return $this->calculateQuestionScore($challenge['questions'], $raw_result, $answer_rows);
     }
 
-    private function calculateQuestionScore($questions, $raw_result)
+    private function calculateQuestionScore($questions, $raw_result, $answer_rows = array())
     {
         $answers       = isset($raw_result['answers']) && is_array($raw_result['answers']) ? $raw_result['answers'] : array();
         $correct_count = 0;
@@ -97,6 +97,8 @@ class Gameengine_lib
         $points        = 0;
         $max_points    = 0;
         $details       = array();
+        $pending_manual_count = 0;
+        $answer_row_map = $this->answerRowsByQuestion($answer_rows);
 
         foreach ($questions as $question) {
             if ((int) $question['is_active'] !== 1) {
@@ -107,10 +109,23 @@ class Gameengine_lib
             $question_points = isset($question['points']) ? (float) $question['points'] : 1;
             $max_points += $question_points;
             $answer = isset($answers[$question['id']]) ? $answers[$question['id']] : null;
-            $is_correct = $this->isQuestionAnswerCorrect($question, $answer);
             $earned_points = 0;
+            $question_type = isset($question['question_type']) ? $question['question_type'] : 'mcq';
+            $answer_row = isset($answer_row_map[(int) $question['id']]) ? $answer_row_map[(int) $question['id']] : array();
+            $is_correct = $this->isQuestionAnswerCorrect($question, $answer);
+            $evaluation_status = !empty($answer_row['evaluation_status']) ? $answer_row['evaluation_status'] : ($question_type === 'descriptive' ? 'pending' : 'auto_scored');
+            $teacher_remark = !empty($answer_row['teacher_remark']) ? $answer_row['teacher_remark'] : '';
 
-            if ($is_correct) {
+            if ($question_type === 'descriptive') {
+                $is_correct = null;
+                if (isset($answer_row['awarded_points']) && $answer_row['awarded_points'] !== null && $answer_row['awarded_points'] !== '') {
+                    $earned_points = round((float) $answer_row['awarded_points'], 2);
+                    $points += $earned_points;
+                    $evaluation_status = 'evaluated';
+                } else {
+                    $pending_manual_count++;
+                }
+            } elseif ($is_correct) {
                 $correct_count++;
                 $points += $question_points;
                 $earned_points = $question_points;
@@ -119,26 +134,30 @@ class Gameengine_lib
             $details[] = array(
                 'question_id'      => (int) $question['id'],
                 'question_text'    => isset($question['question_text']) ? $question['question_text'] : '',
-                'question_type'    => isset($question['question_type']) ? $question['question_type'] : 'mcq',
+                'question_type'    => $question_type,
                 'points'           => round($question_points, 2),
                 'earned_points'    => round($earned_points, 2),
-                'is_correct'       => $is_correct ? 1 : 0,
+                'is_correct'       => $is_correct === null ? null : ($is_correct ? 1 : 0),
                 'student_answer'   => $this->reviewAnswerValue($question, $answer),
                 'correct_answer'   => $this->reviewExpectedValue($question),
                 'explanation'      => isset($question['explanation']) ? $question['explanation'] : '',
                 'was_answered'     => $this->wasAnswerProvided($answer) ? 1 : 0,
+                'evaluation_status'=> $evaluation_status,
+                'teacher_remark'   => $teacher_remark,
+                'answer_row_id'    => !empty($answer_row['id']) ? (int) $answer_row['id'] : 0,
             );
         }
 
         $percentage = $max_points > 0 ? round(($points / $max_points) * 100, 2) : 0;
 
         return array(
-            'score'      => $correct_count,
-            'max_score'  => $total_count,
+            'score'      => round($points, 2),
+            'max_score'  => round($max_points, 2),
             'percentage' => $percentage,
             'points'     => round($points, 2),
             'correct_count' => $correct_count,
             'total_count'   => $total_count,
+            'pending_manual_count' => $pending_manual_count,
             'details'       => $details,
         );
     }
@@ -192,6 +211,10 @@ class Gameengine_lib
             }
 
             return $required_count > 0 && $matched_count >= $required_count;
+        }
+
+        if ($type === 'descriptive') {
+            return false;
         }
 
         return false;
@@ -256,6 +279,10 @@ class Gameengine_lib
 
         if ($type === 'fill_blank_drag') {
             return is_array($answer) ? implode(', ', $answer) : (string) $answer;
+        }
+
+        if ($type === 'descriptive') {
+            return trim((string) $answer);
         }
 
         return is_array($answer) ? json_encode($answer) : (string) $answer;
@@ -419,6 +446,18 @@ class Gameengine_lib
         }
 
         return array();
+    }
+
+    private function answerRowsByQuestion($answer_rows)
+    {
+        $map = array();
+        foreach ((array) $answer_rows as $row) {
+            if (!isset($row['question_id'])) {
+                continue;
+            }
+            $map[(int) $row['question_id']] = $row;
+        }
+        return $map;
     }
 
     public function validateAttempt($challenge, $attempt_count, $started_at = null, $submitted_at = null, $duration_seconds = null)

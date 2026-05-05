@@ -36,8 +36,11 @@ FROM `permission_group` pg
 JOIN (
     SELECT 'Game Types' name, 'game_type' short_code, 1 enable_view, 1 enable_add, 1 enable_edit, 1 enable_delete
     UNION ALL SELECT 'Games', 'game', 1, 1, 1, 1
+    UNION ALL SELECT 'Quiz Assign / View Students', 'game_assign_view_student', 1, 0, 1, 0
     UNION ALL SELECT 'Game Challenges', 'game_challenge', 1, 1, 1, 1
+    UNION ALL SELECT 'Quiz Evaluation', 'game_evaluation', 1, 0, 1, 0
     UNION ALL SELECT 'Game Reports', 'game_report', 1, 0, 0, 0
+    UNION ALL SELECT 'Quiz Result Publishing', 'game_publish_result', 1, 0, 1, 0
     UNION ALL SELECT 'Simulation Library', 'simulation_library', 1, 0, 0, 0
 ) x
 WHERE pg.short_code = 'games'
@@ -52,7 +55,7 @@ SELECT r.id, pc.id,
     CASE WHEN r.name IN ('Admin', 'Super Admin') THEN pc.enable_delete ELSE CASE WHEN pc.short_code IN ('game', 'game_challenge') THEN pc.enable_delete ELSE 0 END END,
     NOW()
 FROM `roles` r
-JOIN `permission_category` pc ON pc.short_code IN ('game_type', 'game', 'game_challenge', 'game_report', 'simulation_library')
+JOIN `permission_category` pc ON pc.short_code IN ('game_type', 'game', 'game_assign_view_student', 'game_challenge', 'game_evaluation', 'game_report', 'game_publish_result', 'simulation_library')
 WHERE r.name IN ('Admin', 'Super Admin', 'Teacher')
 AND NOT EXISTS (
     SELECT 1 FROM `roles_permissions` rp
@@ -333,6 +336,49 @@ CREATE TABLE IF NOT EXISTS `game_attempts` (
   CONSTRAINT `game_attempts_ibfk_3` FOREIGN KEY (`challenge_id`) REFERENCES `game_challenges` (`id`) ON DELETE CASCADE,
   CONSTRAINT `game_attempts_ibfk_4` FOREIGN KEY (`participant_id`) REFERENCES `game_participants` (`id`) ON DELETE CASCADE,
   CONSTRAINT `game_attempts_ibfk_5` FOREIGN KEY (`student_session_id`) REFERENCES `student_session` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `game_attempt_answers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `session_id` int(11) NOT NULL,
+  `game_id` int(11) NOT NULL,
+  `challenge_id` int(11) NOT NULL,
+  `attempt_id` int(11) NOT NULL,
+  `student_session_id` int(11) NOT NULL,
+  `question_id` int(11) NOT NULL,
+  `question_type` varchar(50) NOT NULL DEFAULT 'mcq',
+  `answer_text` longtext DEFAULT NULL,
+  `answer_json` longtext DEFAULT NULL,
+  `is_answered` int(11) NOT NULL DEFAULT 0,
+  `is_correct` int(11) DEFAULT NULL,
+  `auto_score_points` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `awarded_points` decimal(10,2) DEFAULT NULL,
+  `max_points` decimal(10,2) NOT NULL DEFAULT 1.00,
+  `evaluation_status` varchar(50) NOT NULL DEFAULT 'pending',
+  `teacher_remark` text DEFAULT NULL,
+  `evaluated_by` int(11) DEFAULT NULL,
+  `evaluated_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_game_attempt_answer` (`attempt_id`,`question_id`),
+  KEY `idx_game_attempt_answers_session` (`session_id`),
+  KEY `idx_game_attempt_answers_game` (`game_id`),
+  KEY `idx_game_attempt_answers_challenge` (`challenge_id`),
+  KEY `idx_game_attempt_answers_attempt` (`attempt_id`),
+  KEY `idx_game_attempt_answers_student_session` (`student_session_id`),
+  KEY `idx_game_attempt_answers_question` (`question_id`),
+  KEY `idx_game_attempt_answers_eval` (`evaluation_status`),
+  KEY `idx_game_attempt_answers_evaluated_by` (`evaluated_by`),
+  CONSTRAINT `game_attempt_answers_ibfk_1` FOREIGN KEY (`session_id`) REFERENCES `sessions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_2` FOREIGN KEY (`game_id`) REFERENCES `games` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_3` FOREIGN KEY (`challenge_id`) REFERENCES `game_challenges` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_4` FOREIGN KEY (`attempt_id`) REFERENCES `game_attempts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_5` FOREIGN KEY (`student_session_id`) REFERENCES `student_session` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_6` FOREIGN KEY (`question_id`) REFERENCES `game_questions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_7` FOREIGN KEY (`evaluated_by`) REFERENCES `staff` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

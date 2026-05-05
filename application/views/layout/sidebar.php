@@ -14,7 +14,7 @@
         <?php $this->load->view('layout/top_sidemenu');?>
 
         <ul class="sidebar-menu verttop">
-            
+
 <!-- //==================sidebar dynamic======================= -->
 
 <?php
@@ -46,7 +46,8 @@ if (!empty($side_list)) {
                             <?php
 $main_menu_label = $this->lang->line($side_list_value->lang_key);
 if ($main_menu_label === false || $main_menu_label === '') {
-    $main_menu_label = ucwords(str_replace('_', ' ', $side_list_value->lang_key));
+    $main_menu_fallback = !empty($side_list_value->menu) ? $side_list_value->menu : $side_list_value->lang_key;
+    $main_menu_label = ucwords(str_replace('_', ' ', $main_menu_fallback));
 }
 ?>
                             <i class="<?php echo $side_list_value->icon; ?>"></i> <span><?php echo $main_menu_label; ?></span> <i class="icon-chevron-left pull-right"></i>
@@ -93,7 +94,8 @@ foreach ($side_list_value->submenus as $submenu_key => $submenu_value) {
                         <?php
 $submenu_label = $this->lang->line($submenu_value->lang_key);
 if ($submenu_label === false || $submenu_label === '') {
-    $submenu_label = ucwords(str_replace('_', ' ', $submenu_value->lang_key));
+    $submenu_fallback = !empty($submenu_value->menu) ? $submenu_value->menu : $submenu_value->lang_key;
+    $submenu_label = ucwords(str_replace('_', ' ', $submenu_fallback));
 }
 ?>
                         <li class="<?php echo activate_submenu($submenu_value->activate_controller, explode(',', $submenu_value->activate_methods)); ?>"><a href="<?php echo site_url($submenu_value->url); ?>"><i class="icon-circle-small"></i><?php echo $submenu_label; ?></a></li>

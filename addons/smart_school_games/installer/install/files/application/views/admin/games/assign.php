@@ -13,7 +13,7 @@ foreach ((array) $class_map as $class_row) {
                     <div class="box-header with-border">
                         <h3 class="box-title"><i class="fa fa-search"></i> Select Criteria</h3>
                         <div class="box-tools pull-right">
-                            <a href="<?php echo site_url('admin/games/view/' . (int) $game['id']); ?>" class="btn btn-default btn-sm">Back to Game</a>
+                        <a href="<?php echo site_url('admin/games/view/' . (int) $game['id']); ?>" class="btn btn-default btn-sm">Back to Quiz</a>
                         </div>
                     </div>
                     <div class="box-body">
@@ -57,13 +57,13 @@ foreach ((array) $class_map as $class_row) {
                     <?php if (isset($resultlist)) { ?>
                     <form method="post" action="<?php echo site_url('admin/games/save_assignments'); ?>" id="assign_form">
                         <div class="box-header with-border">
-                            <h3 class="box-title"><i class="fa fa-users"></i> Assign Game to Students</h3>
+                            <h3 class="box-title"><i class="fa fa-users"></i> Assign Quiz to Students</h3>
                         </div>
                         <div class="box-body">
                             <div class="row">
                                 <div class="col-md-4">
                                     <h4><?php echo html_escape($game['title']); ?></h4>
-                                    <p class="text-muted">Only the selected students will see this game in their portal.</p>
+                            <p class="text-muted">Only the selected students will see this quiz in their portal.</p>
                                     <input type="hidden" name="game_id" value="<?php echo (int) $game['id']; ?>">
                                     <input type="hidden" name="post_class_id" value="<?php echo (int) $class_id; ?>">
                                     <input type="hidden" name="post_section_id" value="<?php echo (int) $section_id; ?>">

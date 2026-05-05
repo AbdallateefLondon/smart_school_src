@@ -1,13 +1,46 @@
-# Smart School Educational Games Addon v1.3
+# Smart School Quiz System Addon v1.4
 
-This is the final Smart School addon release package for the Educational Games system `v1.3`.
+This is the final `v1.4` Smart School addon release for the Quiz / Games system.
 
-## Release Artifacts
+It is packaged for:
 
-- Install package source: `build/smart_school_games_addon_v1_3/install_package/smart_school_games`
-- Install upload zip: `build/smart_school_games_addon_v1_3/install_upload/smart_school_games.zip`
-- Update package source: `build/smart_school_games_addon_v1_3/update_package/smart_school_games`
-- Update upload zip: `build/smart_school_games_addon_v1_3/update_upload/smart_school_games.zip`
+- fresh installation on a clean Smart School instance
+- upgrade from older installed addon versions
+- localhost deployment
+- live hosting deployment
+
+## Release Highlights
+
+`v1.4` includes the full final working feature set:
+
+- Quiz-first wording and UI polish
+- Online Exam-style scheduling, assignment, publishing, and reporting flow
+- descriptive / written-answer questions
+- teacher manual evaluation with marks and remarks
+- descriptive attachment upload and review
+- student result visibility after publishing
+- refined attempt, score, and leaderboard handling
+- improved Quiz library filters
+- finer-grained RBAC for assignment, evaluation, reports, and publishing
+
+## Packaging Standard
+
+This release follows the Smart School addon contract:
+
+- `addon_info.json` at zip root
+- install package root contains `installer` and `uninstall`
+- update package root contains `updater`
+- SQL-driven install / update / uninstall flow
+- shared Smart School integration files included where required
+
+## Main Deliverables
+
+- install package source
+- install upload zip
+- update package source
+- update upload zip
+- source addon snapshot
+- validation reports
 
 ## Included Documentation
 
@@ -18,47 +51,15 @@ This is the final Smart School addon release package for the Educational Games s
 - `TROUBLESHOOTING.md`
 - `MANUAL_INSTALL.md`
 - `FILES.md`
+- `PREUPLOAD_REGISTRY_SEED.sql`
 
-## What v1.3 Adds
+## Important Integration Note
 
-- Online Exam-style game scheduling and availability handling
-- student assignment by class, section, and selected students
-- attempt consumption from the moment the game starts
-- result visibility control with historical hidden results becoming visible after later publishing
-- richer reports integrated into the main Smart School Reports workflow
-- improved memory/flashcard and multi-answer gameplay behavior
-- expanded simulation lab library
-- academic level ladder with combined numeric level and rank title
+This addon includes a few shared Smart School integration files so the module works correctly in reports, menus, addon lifecycle handling, and Quiz wording. These shared files are backed up during install/update, but they are intentionally not treated like disposable standalone-addon files.
 
-## Packaging Standard
+Start with:
 
-This release follows the Smart School addon architecture already validated against the reference addon pattern:
-
-- `addon_info.json` at package root
-- `installer/install/files`
-- `installer/install/db/db.sql`
-- `installer/uninstall`
-- `uninstall`
-- `updater/v1_3`
-
-## Shared Core Integration Files
-
-This addon intentionally ships a few shared Smart School integration files because v1.3 now depends on native report integration and hardened addon lifecycle behavior:
-
-- `application/controllers/admin/Addons.php`
-- `application/helpers/addon_helper.php`
-- `application/controllers/Report.php`
-- `application/views/reports/_online_examinations.php`
-- `application/views/layout/student/header.php`
-
-These files are included so the addon works as delivered, but they are intentionally **not** deleted on uninstall.
-
-## Starting Points
-
-Use these documents next:
-
-- install or reinstall: `INSTALLATION.md`
-- update from older Games releases: `UPDATE.md`
-- manual deployment or emergency recovery: `MANUAL_INSTALL.md`
-- debugging known lifecycle and visibility issues: `TROUBLESHOOTING.md`
-- file-level scope and essential files: `FILES.md`
+- fresh install: `INSTALLATION.md`
+- updating older versions: `UPDATE.md`
+- manual deployment / emergency recovery: `MANUAL_INSTALL.md`
+- debugging lifecycle issues: `TROUBLESHOOTING.md`

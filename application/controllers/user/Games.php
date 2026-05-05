@@ -20,11 +20,13 @@ class Games extends Student_Controller
         $current_class = $this->currentClass();
         $filters = array(
             'game_type_id' => $this->input->get('game_type_id'),
+            'availability' => $this->input->get('availability'),
             'difficulty'   => $this->input->get('difficulty'),
+            'search'       => trim((string) $this->input->get('search')),
             'sort'         => $this->input->get('sort') ?: 'newest',
         );
         $data = array(
-            'title'         => 'Game Library',
+            'title'         => 'Quiz Library',
             'games'         => $this->games_model->getStudentGameLibrary($current_class, $filters),
             'game_types'    => $this->games_model->getStudentLibraryGameTypes(),
             'filters'       => $filters,
@@ -41,7 +43,9 @@ class Games extends Student_Controller
         $current_class = $this->currentClass();
         $game = $this->games_model->getStudentGameDetails($current_class, $game_id);
         if (empty($game)) {
-            show_404();
+            $this->session->set_flashdata('msg', '<div class="alert alert-warning text-left">This game is no longer available or is not assigned to you.</div>');
+            redirect('user/games');
+            return;
         }
 
         $data = array(
@@ -88,7 +92,7 @@ class Games extends Student_Controller
         $access_state = $this->games_model->getStudentChallengeAccessState($challenge_id, $current_class['student_session_id']);
         if (empty($access_state['allowed'])) {
             $challenge = $this->games_model->getChallenge($challenge_id);
-            $message = !empty($access_state['message']) ? $access_state['message'] : 'You cannot access this game right now.';
+        $message = !empty($access_state['message']) ? $access_state['message'] : 'You cannot access this quiz right now.';
             $this->session->set_flashdata('msg', '<div class="alert alert-warning text-left">' . html_escape($message) . '</div>');
             if (!empty($challenge['game_id'])) {
                 redirect('user/games/view/' . $challenge['game_id']);
@@ -103,7 +107,7 @@ class Games extends Student_Controller
             'user_agent' => $this->input->user_agent(),
         ));
         if (empty($attempt)) {
-            $this->session->set_flashdata('msg', '<div class="alert alert-warning text-left">Could not start the game attempt.</div>');
+            $this->session->set_flashdata('msg', '<div class="alert alert-warning text-left">Could not start the quiz attempt.</div>');
             redirect('user/games/view/' . $challenge['game_id']);
             return;
         }
@@ -126,7 +130,7 @@ class Games extends Student_Controller
         );
 
         $data = array(
-            'title'         => 'Play Challenge',
+            'title'         => 'Play Quiz',
             'challenge'     => $challenge,
             'rules'         => is_array($rules) ? $rules : array(),
             'questions'     => $questions,
@@ -135,6 +139,7 @@ class Games extends Student_Controller
             'leaderboard'   => $this->games_model->getLeaderboard($filters),
             'level_summary' => $this->games_model->getStudentLevelSummary($current_class),
             'remaining_seconds' => $remaining_seconds,
+            'descriptive_upload_settings' => $this->games_model->getDescriptiveUploadSettings(),
         );
 
         $this->session->set_userdata('top_menu', 'Games');
@@ -161,6 +166,19 @@ class Games extends Student_Controller
             );
         }
 
+        $prepared = $this->prepareSubmissionPayload($challenge_id, $current_class, $raw_result);
+        if (empty($prepared['status'])) {
+            if ($this->input->is_ajax_request()) {
+                $this->json(array('status' => 0, 'message' => $prepared['message']));
+                return;
+            }
+
+            $this->session->set_flashdata('msg', '<div class="alert alert-danger text-left">' . html_escape($prepared['message']) . '</div>');
+            redirect('user/games/play/' . $challenge_id);
+            return;
+        }
+        $raw_result = $prepared['raw_result'];
+
         $attempt_id = $this->games_model->submitAttempt($challenge_id, $current_class['student_session_id'], $raw_result, array(
             'attempt_id'       => (int) $this->input->post('attempt_id'),
             'duration_seconds' => $this->input->post('duration_seconds'),
@@ -174,7 +192,7 @@ class Games extends Student_Controller
         }
 
         $class   = $attempt_id ? 'alert-success' : 'alert-danger';
-        $message = $attempt_id ? 'Challenge submitted successfully.' : 'Could not submit challenge.';
+        $message = $attempt_id ? 'Quiz submitted successfully.' : 'Could not submit quiz.';
         $this->session->set_flashdata('msg', '<div class="alert ' . $class . ' text-left">' . $message . '</div>');
         redirect('user/games');
     }
@@ -185,8 +203,8 @@ class Games extends Student_Controller
         $this->session->set_userdata('top_menu', 'Games');
         $this->session->set_userdata('sub_menu', 'user/games/scores');
         $current_class = $this->currentClass();
-        $this->renderList('Scores', $this->games_model->getStudentScores($current_class), array(
-            'game_title'      => 'Game',
+        $this->renderList('Quiz Scores', $this->games_model->getStudentScores($current_class), array(
+            'game_title'      => 'Quiz',
             'challenge_title' => 'Challenge',
             'score'           => 'Score',
             'points'          => 'Points',
@@ -231,7 +249,7 @@ class Games extends Student_Controller
 
         $this->session->set_userdata('top_menu', 'Games');
         $this->session->set_userdata('sub_menu', 'user/games/leaderboard');
-        $this->renderList('Leaderboard', $records, array(
+        $this->renderList('Quiz Leaderboard', $records, array(
             'rank_position' => 'Rank',
             'student_name'   => 'Student Name',
             'points'         => 'Points',
@@ -282,5 +300,147 @@ class Games extends Student_Controller
         $payload['status']  = isset($payload['status']) ? (bool) $payload['status'] : true;
         $payload['message'] = isset($payload['message']) ? $payload['message'] : '';
         return $payload;
+    }
+
+    private function prepareSubmissionPayload($challenge_id, $current_class, $raw_result)
+    {
+        $challenge = $this->games_model->getChallenge($challenge_id);
+        if (empty($challenge)) {
+            return array('status' => false, 'message' => 'The selected quiz activity could not be found.');
+        }
+
+        $raw_result['answers'] = isset($raw_result['answers']) && is_array($raw_result['answers']) ? $raw_result['answers'] : array();
+        $questions = $this->games_model->listQuestions($challenge['game_id'], true);
+        $uploaded_paths = array();
+        foreach ((array) $questions as $question) {
+            if (empty($question['question_type']) || $question['question_type'] !== 'descriptive') {
+                continue;
+            }
+
+            $question_id = (int) $question['id'];
+            $interaction = !empty($question['interaction_json']) ? json_decode($question['interaction_json'], true) : array();
+            $interaction = is_array($interaction) ? $interaction : array();
+            $allow_attachment = !empty($interaction['allow_attachment']);
+
+            $answer = isset($raw_result['answers'][$question_id]) ? $raw_result['answers'][$question_id] : '';
+            $text = (string) $this->security->xss_clean($this->descriptiveAnswerTextValue($answer));
+            $attachment = array();
+
+            if ($allow_attachment) {
+                $upload = $this->uploadDescriptiveAttachment('attachment_' . $question_id, $current_class, $challenge, $question_id);
+                if (empty($upload['status'])) {
+                    foreach ($uploaded_paths as $path) {
+                        $this->deleteUploadedAttachmentPath($path);
+                    }
+                    return array('status' => false, 'message' => $upload['message']);
+                }
+                $attachment = !empty($upload['file']) ? $upload['file'] : array();
+                if (!empty($attachment['path'])) {
+                    $uploaded_paths[] = $attachment['path'];
+                }
+            }
+
+            $raw_result['answers'][$question_id] = array(
+                'text'       => $text,
+                'attachment' => $attachment,
+            );
+        }
+
+        return array('status' => true, 'raw_result' => $raw_result);
+    }
+
+    private function descriptiveAnswerTextValue($answer)
+    {
+        if (is_array($answer)) {
+            if (isset($answer['text'])) {
+                return (string) $answer['text'];
+            }
+            if (isset($answer['value'])) {
+                return (string) $answer['value'];
+            }
+        }
+
+        return (string) $answer;
+    }
+
+    private function uploadDescriptiveAttachment($field_name, $current_class, $challenge, $question_id)
+    {
+        if (!isset($_FILES[$field_name]) || empty($_FILES[$field_name]['name'])) {
+            return array('status' => true, 'file' => array());
+        }
+
+        $file = $_FILES[$field_name];
+        if (!empty($file['error']) && (int) $file['error'] !== UPLOAD_ERR_OK) {
+            return array('status' => false, 'message' => 'The attachment for descriptive question ' . $question_id . ' could not be uploaded.');
+        }
+
+        if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+            return array('status' => false, 'message' => 'The uploaded attachment for descriptive question ' . $question_id . ' is invalid.');
+        }
+
+        $settings = $this->games_model->getDescriptiveUploadSettings();
+        $original_name = (string) $file['name'];
+        $file_size = isset($file['size']) ? (int) $file['size'] : 0;
+        $extension = strtolower(pathinfo($original_name, PATHINFO_EXTENSION));
+        $mime_type = strtolower((string) (isset($file['type']) ? $file['type'] : ''));
+        $allowed_extensions = !empty($settings['allowed_extensions']) ? $settings['allowed_extensions'] : array();
+        $allowed_mime_types = array_map('strtolower', !empty($settings['allowed_mime_types']) ? $settings['allowed_mime_types'] : array());
+
+        if ($original_name === '' || $file_size <= 0) {
+            return array('status' => false, 'message' => 'The uploaded attachment for descriptive question ' . $question_id . ' is empty.');
+        }
+        if (!empty($allowed_extensions) && !in_array($extension, $allowed_extensions, true)) {
+            return array('status' => false, 'message' => 'The attachment type for descriptive question ' . $question_id . ' is not allowed.');
+        }
+        if (!empty($allowed_mime_types) && !in_array($mime_type, $allowed_mime_types, true)) {
+            return array('status' => false, 'message' => 'The attachment file type for descriptive question ' . $question_id . ' is not allowed.');
+        }
+        if (!empty($settings['max_size']) && $file_size > (int) $settings['max_size']) {
+            return array('status' => false, 'message' => 'The attachment for descriptive question ' . $question_id . ' must be smaller than ' . number_format(((int) $settings['max_size']) / 1048576, 2) . ' MB.');
+        }
+
+        $relative_dir = 'uploads/quiz_descriptive_answers/';
+        $absolute_dir = FCPATH . str_replace('/', DIRECTORY_SEPARATOR, $relative_dir);
+        if (!is_dir($absolute_dir) && !@mkdir($absolute_dir, 0777, true)) {
+            return array('status' => false, 'message' => 'Could not prepare storage for descriptive attachments.');
+        }
+
+        $student_session_id = !empty($current_class['student_session_id']) ? (int) $current_class['student_session_id'] : 0;
+        $base_name = preg_replace('/[^A-Za-z0-9_\-]/', '_', pathinfo($original_name, PATHINFO_FILENAME));
+        $file_name = 'quiz_desc_' . (int) $challenge['game_id'] . '_' . $question_id . '_' . $student_session_id . '_' . date('YmdHis') . '_' . substr(md5(uniqid('', true)), 0, 8);
+        if ($base_name !== '') {
+            $file_name .= '_' . substr($base_name, 0, 30);
+        }
+        $file_name .= '.' . $extension;
+
+        $absolute_path = $absolute_dir . $file_name;
+        if (!@move_uploaded_file($file['tmp_name'], $absolute_path)) {
+            return array('status' => false, 'message' => 'Could not store the descriptive attachment for question ' . $question_id . '.');
+        }
+
+        return array(
+            'status' => true,
+            'file'   => array(
+                'path'        => $relative_dir . $file_name,
+                'name'        => $original_name,
+                'mime'        => $mime_type,
+                'size'        => $file_size,
+                'extension'   => $extension,
+                'uploaded_at' => date('Y-m-d H:i:s'),
+            ),
+        );
+    }
+
+    private function deleteUploadedAttachmentPath($relative_path)
+    {
+        $relative_path = trim((string) $relative_path);
+        if ($relative_path === '') {
+            return;
+        }
+
+        $absolute_path = FCPATH . str_replace('/', DIRECTORY_SEPARATOR, $relative_path);
+        if (is_file($absolute_path)) {
+            @unlink($absolute_path);
+        }
     }
 }

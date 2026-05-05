@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS `game_types` (
 -- ---------------------------------------------------------------------
 
 INSERT INTO `permission_group` (`name`, `short_code`, `is_active`, `system`, `created_at`)
-SELECT 'Games', 'games', 1, 0, NOW()
+SELECT 'Quiz', 'games', 1, 0, NOW()
 WHERE NOT EXISTS (SELECT 1 FROM `permission_group` WHERE `short_code` = 'games');
 
 INSERT INTO `permission_category`
@@ -34,10 +34,13 @@ INSERT INTO `permission_category`
 SELECT pg.id, x.name, x.short_code, x.enable_view, x.enable_add, x.enable_edit, x.enable_delete, NOW()
 FROM `permission_group` pg
 JOIN (
-    SELECT 'Game Types' name, 'game_type' short_code, 1 enable_view, 1 enable_add, 1 enable_edit, 1 enable_delete
-    UNION ALL SELECT 'Games', 'game', 1, 1, 1, 1
-    UNION ALL SELECT 'Game Challenges', 'game_challenge', 1, 1, 1, 1
-    UNION ALL SELECT 'Game Reports', 'game_report', 1, 0, 0, 0
+    SELECT 'Quiz Types' name, 'game_type' short_code, 1 enable_view, 1 enable_add, 1 enable_edit, 1 enable_delete
+    UNION ALL SELECT 'Quiz', 'game', 1, 1, 1, 1
+    UNION ALL SELECT 'Quiz Assign / View Students', 'game_assign_view_student', 1, 0, 1, 0
+    UNION ALL SELECT 'Quiz Activities', 'game_challenge', 1, 1, 1, 1
+    UNION ALL SELECT 'Quiz Evaluation', 'game_evaluation', 1, 0, 1, 0
+    UNION ALL SELECT 'Quiz Reports', 'game_report', 1, 0, 0, 0
+    UNION ALL SELECT 'Quiz Result Publishing', 'game_publish_result', 1, 0, 1, 0
     UNION ALL SELECT 'Simulation Library', 'simulation_library', 1, 0, 0, 0
 ) x
 WHERE pg.short_code = 'games'
@@ -52,7 +55,7 @@ SELECT r.id, pc.id,
     CASE WHEN r.name IN ('Admin', 'Super Admin') THEN pc.enable_delete ELSE CASE WHEN pc.short_code IN ('game', 'game_challenge') THEN pc.enable_delete ELSE 0 END END,
     NOW()
 FROM `roles` r
-JOIN `permission_category` pc ON pc.short_code IN ('game_type', 'game', 'game_challenge', 'game_report', 'simulation_library')
+JOIN `permission_category` pc ON pc.short_code IN ('game_type', 'game', 'game_assign_view_student', 'game_challenge', 'game_evaluation', 'game_report', 'game_publish_result', 'simulation_library')
 WHERE r.name IN ('Admin', 'Super Admin', 'Teacher')
 AND NOT EXISTS (
     SELECT 1 FROM `roles_permissions` rp
@@ -64,14 +67,43 @@ INSERT INTO `permission_student`
 SELECT x.name, x.short_code, 0, 1, 1, pg.id, NOW()
 FROM `permission_group` pg
 JOIN (
-    SELECT 'Games' name, 'games' short_code
-    UNION ALL SELECT 'Game Challenges', 'game_challenges'
-    UNION ALL SELECT 'Game Scores', 'game_scores'
-    UNION ALL SELECT 'Game Achievements', 'game_achievements'
+    SELECT 'Quiz' name, 'games' short_code
+    UNION ALL SELECT 'Quiz Activities', 'game_challenges'
+    UNION ALL SELECT 'Quiz Scores', 'game_scores'
+    UNION ALL SELECT 'Quiz Achievements', 'game_achievements'
     UNION ALL SELECT 'Simulation Library', 'simulation_library'
 ) x
 WHERE pg.short_code = 'games'
 AND NOT EXISTS (SELECT 1 FROM `permission_student` ps WHERE ps.short_code = x.short_code);
+
+UPDATE `permission_group`
+SET `name` = 'Quiz'
+WHERE `short_code` = 'games';
+
+UPDATE `permission_category`
+SET `name` = CASE `short_code`
+    WHEN 'game_type' THEN 'Quiz Types'
+    WHEN 'game' THEN 'Quiz'
+    WHEN 'game_assign_view_student' THEN 'Quiz Assign / View Students'
+    WHEN 'game_challenge' THEN 'Quiz Activities'
+    WHEN 'game_evaluation' THEN 'Quiz Evaluation'
+    WHEN 'game_report' THEN 'Quiz Reports'
+    WHEN 'game_publish_result' THEN 'Quiz Result Publishing'
+    WHEN 'simulation_library' THEN 'Simulation Library'
+    ELSE `name`
+END
+WHERE `short_code` IN ('game_type', 'game', 'game_assign_view_student', 'game_challenge', 'game_evaluation', 'game_report', 'game_publish_result', 'simulation_library');
+
+UPDATE `permission_student`
+SET `name` = CASE `short_code`
+    WHEN 'games' THEN 'Quiz'
+    WHEN 'game_challenges' THEN 'Quiz Activities'
+    WHEN 'game_scores' THEN 'Quiz Scores'
+    WHEN 'game_achievements' THEN 'Quiz Achievements'
+    WHEN 'simulation_library' THEN 'Simulation Library'
+    ELSE `name`
+END
+WHERE `short_code` IN ('games', 'game_challenges', 'game_scores', 'game_achievements', 'simulation_library');
 
 INSERT INTO `game_types`
 (`name`, `short_code`, `description`, `engine_key`, `scoring_mode`, `participation_mode`, `is_active`, `created_at`)
@@ -94,7 +126,7 @@ WHERE `engine_key` = 'simulation_lab'
 
 INSERT INTO `sidebar_menus`
 (`product_name`, `permission_group_id`, `icon`, `menu`, `activate_menu`, `lang_key`, `system_level`, `level`, `sidebar_display`, `access_permissions`, `is_active`, `created_at`)
-SELECT 'ssgames', pg.id, 'fa fa-gamepad', 'Games', 'games', 'games', 0, 32, 1,
+SELECT 'ssgames', pg.id, 'fa fa-gamepad', 'Quiz', 'games', 'games', 0, 32, 1,
        '(''game'', ''can_view'') || (''game'', ''can_add'') || (''game_report'', ''can_view'') || (''simulation_library'', ''can_view'')', 1, NOW()
 FROM `permission_group` pg
 WHERE pg.short_code = 'games'
@@ -105,13 +137,29 @@ INSERT INTO `sidebar_sub_menus`
 SELECT sm.id, x.menu, x.menu_key, x.lang_key, x.url, x.level, x.access_permissions, sm.permission_group_id, x.activate_controller, x.activate_methods, 1
 FROM `sidebar_menus` sm
 JOIN (
-    SELECT 'create_game' menu, 'create_game' menu_key, 'create_game' lang_key, 'admin/games/create' url, 1 level, '(''game'', ''can_add'')' access_permissions, 'games' activate_controller, 'create' activate_methods
-    UNION ALL SELECT 'manage_games', 'manage_games', 'manage_games', 'admin/games', 2, '(''game'', ''can_view'')', 'games', 'index,edit,view,questions,bulk_delete'
-    UNION ALL SELECT 'game_reports', 'game_reports', 'game_reports', 'admin/gamereports', 3, '(''game_report'', ''can_view'')', 'gamereports', 'index,games,data'
+    SELECT 'create_quiz' menu, 'create_quiz' menu_key, 'create_game' lang_key, 'admin/games/create' url, 1 level, '(''game'', ''can_add'')' access_permissions, 'games' activate_controller, 'create' activate_methods
+    UNION ALL SELECT 'manage_quizzes', 'manage_quizzes', 'manage_games', 'admin/games', 2, '(''game'', ''can_view'')', 'games', 'index,edit,view,questions,bulk_delete'
+    UNION ALL SELECT 'quiz_reports', 'quiz_reports', 'game_reports', 'admin/gamereports', 3, '(''game_report'', ''can_view'')', 'gamereports', 'index,games,data'
     UNION ALL SELECT 'simulation_library', 'simulation_library', 'simulation_library', 'admin/simulations', 4, '(''simulation_library'', ''can_view'')', 'simulations', 'index,play'
 ) x
 WHERE sm.activate_menu = 'games'
 AND NOT EXISTS (SELECT 1 FROM `sidebar_sub_menus` ssm WHERE ssm.url = x.url);
+
+UPDATE `sidebar_menus`
+SET `menu` = 'Quiz'
+WHERE `activate_menu` = 'games';
+
+UPDATE `sidebar_sub_menus`
+SET `menu` = 'create_quiz', `key` = 'create_quiz', `lang_key` = 'create_game'
+WHERE `url` = 'admin/games/create';
+
+UPDATE `sidebar_sub_menus`
+SET `menu` = 'manage_quizzes', `key` = 'manage_quizzes', `lang_key` = 'manage_games'
+WHERE `url` = 'admin/games';
+
+UPDATE `sidebar_sub_menus`
+SET `menu` = 'quiz_reports', `key` = 'quiz_reports', `lang_key` = 'game_reports'
+WHERE `url` = 'admin/gamereports';
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE IF NOT EXISTS `games` (
@@ -333,6 +381,49 @@ CREATE TABLE IF NOT EXISTS `game_attempts` (
   CONSTRAINT `game_attempts_ibfk_3` FOREIGN KEY (`challenge_id`) REFERENCES `game_challenges` (`id`) ON DELETE CASCADE,
   CONSTRAINT `game_attempts_ibfk_4` FOREIGN KEY (`participant_id`) REFERENCES `game_participants` (`id`) ON DELETE CASCADE,
   CONSTRAINT `game_attempts_ibfk_5` FOREIGN KEY (`student_session_id`) REFERENCES `student_session` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `game_attempt_answers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `session_id` int(11) NOT NULL,
+  `game_id` int(11) NOT NULL,
+  `challenge_id` int(11) NOT NULL,
+  `attempt_id` int(11) NOT NULL,
+  `student_session_id` int(11) NOT NULL,
+  `question_id` int(11) NOT NULL,
+  `question_type` varchar(50) NOT NULL DEFAULT 'mcq',
+  `answer_text` longtext DEFAULT NULL,
+  `answer_json` longtext DEFAULT NULL,
+  `is_answered` int(11) NOT NULL DEFAULT 0,
+  `is_correct` int(11) DEFAULT NULL,
+  `auto_score_points` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `awarded_points` decimal(10,2) DEFAULT NULL,
+  `max_points` decimal(10,2) NOT NULL DEFAULT 1.00,
+  `evaluation_status` varchar(50) NOT NULL DEFAULT 'pending',
+  `teacher_remark` text DEFAULT NULL,
+  `evaluated_by` int(11) DEFAULT NULL,
+  `evaluated_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_game_attempt_answer` (`attempt_id`,`question_id`),
+  KEY `idx_game_attempt_answers_session` (`session_id`),
+  KEY `idx_game_attempt_answers_game` (`game_id`),
+  KEY `idx_game_attempt_answers_challenge` (`challenge_id`),
+  KEY `idx_game_attempt_answers_attempt` (`attempt_id`),
+  KEY `idx_game_attempt_answers_student_session` (`student_session_id`),
+  KEY `idx_game_attempt_answers_question` (`question_id`),
+  KEY `idx_game_attempt_answers_eval` (`evaluation_status`),
+  KEY `idx_game_attempt_answers_evaluated_by` (`evaluated_by`),
+  CONSTRAINT `game_attempt_answers_ibfk_1` FOREIGN KEY (`session_id`) REFERENCES `sessions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_2` FOREIGN KEY (`game_id`) REFERENCES `games` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_3` FOREIGN KEY (`challenge_id`) REFERENCES `game_challenges` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_4` FOREIGN KEY (`attempt_id`) REFERENCES `game_attempts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_5` FOREIGN KEY (`student_session_id`) REFERENCES `student_session` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_6` FOREIGN KEY (`question_id`) REFERENCES `game_questions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `game_attempt_answers_ibfk_7` FOREIGN KEY (`evaluated_by`) REFERENCES `staff` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

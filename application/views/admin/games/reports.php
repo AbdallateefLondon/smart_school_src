@@ -21,7 +21,7 @@ foreach ($class_sections as $class_section) {
     <section class="content">
         <div class="box box-primary">
             <div class="box-header ptbnull">
-                <h3 class="box-title titlefix">Report Filters</h3>
+                <h3 class="box-title titlefix">Quiz Report Filters</h3>
             </div>
             <div class="box-body">
                 <div class="row">
@@ -41,18 +41,18 @@ foreach ($class_sections as $class_section) {
                         </select>
                     </div>
                     <div class="form-group col-md-3">
-                        <label>Game Type</label><small class="req"> *</small>
+                        <label>Quiz Type</label><small class="req"> *</small>
                         <select id="report_game_type_id" class="form-control">
-                            <option value="">Select Game Type</option>
+                            <option value="">Select Quiz Type</option>
                             <?php foreach ($game_types as $type) { ?>
                                 <option value="<?php echo (int) $type['id']; ?>"><?php echo html_escape($type['name']); ?></option>
                             <?php } ?>
                         </select>
                     </div>
                     <div class="form-group col-md-3">
-                        <label>Game</label><small class="req"> *</small>
+                        <label>Quiz</label><small class="req"> *</small>
                         <select id="report_game_id" class="form-control" disabled>
-                            <option value="">Select Game</option>
+                            <option value="">Select Quiz</option>
                         </select>
                     </div>
                 </div>
@@ -63,7 +63,7 @@ foreach ($class_sections as $class_section) {
         </div>
 
         <div id="reportEmpty" class="alert alert-info">
-            Select Class, Section, Game Type, and Game to load the report.
+            Select Class, Section, Quiz Type, and Quiz to load the report.
         </div>
 
         <div id="reportContent" class="hidden">
@@ -172,9 +172,9 @@ foreach ($class_sections as $class_section) {
     }
 
     function resetGames() {
-        $('#report_game_id').empty().append($('<option>', {value: '', text: 'Select Game'})).prop('disabled', true);
+        $('#report_game_id').empty().append($('<option>', {value: '', text: 'Select Quiz'})).prop('disabled', true);
         $('#reportContent').addClass('hidden');
-        $('#reportEmpty').removeClass('hidden').text('Select Class, Section, Game Type, and Game to load the report.');
+        $('#reportEmpty').removeClass('hidden').text('Select Class, Section, Quiz Type, and Quiz to load the report.');
     }
 
     function refreshGames() {
@@ -204,7 +204,7 @@ foreach ($class_sections as $class_section) {
     }
 
     function reportTitle(label) {
-        var game = $('#report_game_id option:selected').text() || 'Game';
+        var game = $('#report_game_id option:selected').text() || 'Quiz';
         return label + ' - ' + game;
     }
 
@@ -330,7 +330,7 @@ foreach ($class_sections as $class_section) {
         var f = filters();
         if (!f.class_id || !f.section_id || !f.game_type_id || !f.game_id) {
             $('#reportContent').addClass('hidden');
-            $('#reportEmpty').removeClass('hidden').text('Select Class, Section, Game Type, and Game to load the report.');
+            $('#reportEmpty').removeClass('hidden').text('Select Class, Section, Quiz Type, and Quiz to load the report.');
             return;
         }
 
